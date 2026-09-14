@@ -1,0 +1,21 @@
+{
+  "name": "provider-ai",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "provider-ai-api",
+    "provider-ai-web"
+  ],
+  "scripts": {
+    "dev": "npm run dev:web",
+    "dev:web": "npm run dev --workspace @provider-ai/web",
+    "dev:api": "npm run dev --workspace @provider-ai/api",
+    "dev:all": "npm run dev:api & npm run dev:web",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
