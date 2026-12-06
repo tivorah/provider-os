@@ -1,7 +1,7 @@
-import type { Candidate, CandidateStage, DashboardData, Job, Principal } from "../types";
+import type { Candidate, CandidateStage, DashboardData, FinanceSnapshot, Job, Principal, XeroConnection } from "../types";
 
 const STORAGE_KEY = "provider-ai-mock-v1";
-export const DEMO_CREDENTIALS = { email: "demo@provider.ai", password: "Provider123!" } as const;
+export const DEMO_CREDENTIALS = { email: "demo@vivaworkbench.com", password: "Provider123!" } as const;
 
 interface MockEmployee { id: string; candidateId: string; firstName: string; lastName: string; email: string; jobTitle: string; status: "onboarding"; createdAt: string; }
 interface MockState { session: boolean; principal: Principal; password: string; jobs: Job[]; candidates: Candidate[]; employees: MockEmployee[]; }
@@ -33,7 +33,7 @@ function write(state: MockState) { localStorage.setItem(STORAGE_KEY, JSON.string
 const delay = async <T>(value: T, milliseconds = 180) => new Promise<T>((resolve) => window.setTimeout(() => resolve(value), milliseconds));
 const fail = (message: string) => Promise.reject(new Error(message));
 
-const dashboard: DashboardData = {
+const dashboard: DashboardData = { pulse: { confirmed: 22, needsAction: 2, coverage: 92, total: 24 }, week: [24, 21, 19, 22, 18, 9, 6].map((total, index) => ({ date: new Date(Date.now() + index * 86_400_000).toISOString().slice(0, 10), total, open: [2, 1, 0, 2, 1, 0, 1][index] })),
   greeting: "Good morning, Olivia", summary: "Your services are running smoothly. Two items need your attention.",
   widgets: [
     { id: "today-shifts", title: "Today's shifts", value: "24", detail: "22 confirmed · 2 open", trend: "+8%", tone: "indigo" },
@@ -56,7 +56,7 @@ const dashboard: DashboardData = {
 export const mockApi = {
   async me() { const state = read(); return state.session ? delay(state.principal, 250) : fail("No mock session"); },
   async register(input: { organisationName: string; firstName: string; lastName: string; email: string; password: string }) { const state = initialState(); state.session = true; state.password = input.password; state.principal = { ...demoPrincipal, email: input.email, firstName: input.firstName, lastName: input.lastName, organisation: { ...demoPrincipal.organisation, name: input.organisationName } }; write(state); return delay(state.principal); },
-  async login(input: { email: string; password: string }) { const state = read(); if (input.email.toLowerCase() !== state.principal.email.toLowerCase() || input.password !== state.password) return fail(`Use ${DEMO_CREDENTIALS.email} and ${DEMO_CREDENTIALS.password}`); state.session = true; write(state); return delay(state.principal); },
+  async login(input: { email: string; password: string }) { const isDemoLogin = input.email.toLowerCase() === DEMO_CREDENTIALS.email && input.password === DEMO_CREDENTIALS.password; const state = isDemoLogin ? initialState() : read(); if (!isDemoLogin && (input.email.toLowerCase() !== state.principal.email.toLowerCase() || input.password !== state.password)) return fail(`Use ${DEMO_CREDENTIALS.email} and ${DEMO_CREDENTIALS.password}`); state.session = true; write(state); return delay(state.principal); },
   async logout() { const state = read(); state.session = false; write(state); return delay(undefined); },
   async dashboard() { const state = read(); return delay({ ...dashboard, greeting: `Good morning, ${state.principal.firstName}` }); },
   async jobs() { return delay(read().jobs); },
@@ -65,7 +65,12 @@ export const mockApi = {
   async candidates() { return delay(read().candidates); },
   async createCandidate(input: Omit<Candidate, "id" | "stage" | "createdAt">) { const state = read(); const candidate: Candidate = { ...input, id: crypto.randomUUID(), stage: "applied", createdAt: new Date().toISOString() }; state.candidates.unshift(candidate); write(state); return delay(candidate); },
   async moveCandidate(id: string, stage: CandidateStage) { const state = read(); const candidate = state.candidates.find((item) => item.id === id); if (!candidate) return fail("Candidate not found"); candidate.stage = stage; write(state); return delay(candidate); },
-  async convertCandidate(id: string) { const state = read(); const candidate = state.candidates.find((item) => item.id === id); if (!candidate) return fail("Candidate not found"); candidate.stage = "hired"; const job = state.jobs.find((item) => item.id === candidate.jobId); const employee: MockEmployee = { id: crypto.randomUUID(), candidateId: id, firstName: candidate.firstName, lastName: candidate.lastName, email: candidate.email, jobTitle: job?.title ?? "Support Worker", status: "onboarding", createdAt: new Date().toISOString() }; state.employees.push(employee); write(state); return delay({ candidate, employee }); }
+  async convertCandidate(id: string) { const state = read(); const candidate = state.candidates.find((item) => item.id === id); if (!candidate) return fail("Candidate not found"); candidate.stage = "hired"; const job = state.jobs.find((item) => item.id === candidate.jobId); const employee: MockEmployee = { id: crypto.randomUUID(), candidateId: id, firstName: candidate.firstName, lastName: candidate.lastName, email: candidate.email, jobTitle: job?.title ?? "Support Worker", status: "onboarding", createdAt: new Date().toISOString() }; state.employees.push(employee); write(state); return delay({ candidate, employee }); },
+  async xeroStatus(): Promise<XeroConnection> { return delay({ status: "disconnected", settings: {} }); },
+  async xeroAuthorize() { return fail("Xero credentials must be configured on the API deployment before connecting.") as Promise<{ authorizeUrl: string }>; },
+  async xeroSync(): Promise<XeroConnection> { return fail("Connect Xero before syncing."); },
+  async xeroDisconnect() { return delay(undefined); }
+  ,async finance(): Promise<FinanceSnapshot> { return delay({ invoices: [], payroll: [] }); }
 };
 
 export function resetMockData() { localStorage.removeItem(STORAGE_KEY); }

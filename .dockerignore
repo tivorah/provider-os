@@ -1,0 +1,18 @@
+# Keep secrets, local data and build output out of Docker images.
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+**/*.tsbuildinfo
+**/.DS_Store
+.git
+provider-ai-mobile
+provider-ai-api/.local-postgres
+provider-ai-api/.local-seed-password
+provider-ai-api/.aiven-seed-password
+provider-ai-api/.aiven-demo-logins.md
+provider-ai-api/ca.pem
+**/.expo
+docs

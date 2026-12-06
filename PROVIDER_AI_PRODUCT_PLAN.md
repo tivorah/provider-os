@@ -1,8 +1,8 @@
-# Provider.ai — Product and Delivery Plan
+# VivaWorkbench — Product and Delivery Plan
 
 ## 1. Product thesis
 
-Provider.ai is an Australian NDIS provider operating system: one secure workspace to launch, operate, grow, and remain audit-ready as an NDIS provider.
+VivaWorkbench is an Australian NDIS provider operating system: one secure workspace to launch, operate, grow, and remain audit-ready as an NDIS provider.
 
 The product should not promise that software makes a provider compliant. It should make obligations visible, workflows repeatable, evidence easy to retrieve, and human decisions accountable.
 
@@ -342,7 +342,7 @@ Avoid “all features unlimited for one low price”; support, messaging, storag
 
 ## 10. Product metrics and release gates
 
-North-star metric: compliant service hours delivered and reconciled through Provider.ai per week.
+North-star metric: compliant service hours delivered and reconciled through VivaWorkbench per week.
 
 Outcome metrics:
 
@@ -372,3 +372,5 @@ Every major module needs an accountable domain owner, acceptance scenarios, perm
 8. Turn Phase 1 into epics, acceptance criteria, architecture decisions and a costed team plan.
 
 Suggested initial team: product lead/founder, NDIS domain lead, product designer, 2–3 TypeScript engineers, 1 React Native engineer, 1 backend/platform engineer, fractional security/privacy lead, QA/automation engineer, and Python/ML support part-time until AI demand is proven.
+
+

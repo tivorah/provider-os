@@ -6,3 +6,12 @@ dist
 coverage
 *.log
 *.tsbuildinfo
+provider-ai-api/.local-seed-password
+provider-ai-api/.aiven-seed-password
+provider-ai-api/.aiven-demo-logins.md
+provider-ai-api/ca.pem
+provider-ai-api/.local-postgres/
+provider-ai-api/.local-postgres.log
+
+# Expo local state
+.expo/
