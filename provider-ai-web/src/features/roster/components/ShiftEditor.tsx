@@ -54,12 +54,12 @@ export function ShiftEditor({
   const [selectedDates, setSelectedDates] = useState<string[]>([initialDate]);
   return (
     <div
-      className="modal-backdrop [position:fixed] [inset:0] [z-index:50] [padding:24px] [display:grid] [place-items:center] [background:rgba(28,26,43,.48)] [backdrop-filter:blur(5px)]"
+      className="modal-backdrop app-backdrop [position:fixed] [inset:0] [z-index:50] [padding:24px] [display:grid] [place-items:center]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section className="modal-card [width:min(100%,560px)] [max-height:calc(100vh_-_48px)] [overflow:auto] [position:relative] [padding:27px] [border-radius:17px] [background:white] [box-shadow:0_24px_70px_rgba(24,22,39,.24)] [&_h2]:[margin:0] [&_h2]:[font:700_20px_Manrope] [&_>_p]:[margin:6px_0_23px] [&_>_p]:[color:#8d8d9c] [&_>_p]:[font-size:10.5px] roster-shift-modal [width:min(620px,calc(100%_-_30px))] [&_input[type=time]]:[font-variant-numeric:tabular-nums]">
+      <section className="modal-card [width:min(100%,560px)] [max-height:calc(100vh_-_48px)] [overflow:auto] [position:relative] [padding:27px] [border-radius:17px] [background:white] [box-shadow:0_24px_70px_rgba(24,22,39,.24)] [&_h2]:[margin:0] [&_h2]:[font:700_20px_var(--font-sans)] [&_>_p]:[margin:6px_0_23px] [&_>_p]:[color:#8d8d9c] [&_>_p]:[font-size:11px] roster-shift-modal [width:min(620px,calc(100%_-_30px))] [&_input[type=time]]:[font-variant-numeric:tabular-nums]">
         <button className="modal-close [position:absolute] [right:18px] [top:18px] [width:34px] [height:34px] [display:grid] [place-items:center] [border:1px_solid_var(--border)] [border-radius:9px] [background:white] [cursor:pointer]" onClick={onClose}>
           <X />
         </button>
@@ -71,10 +71,10 @@ export function ShiftEditor({
               : "Create shift"}
         </h2>
         <p>
-          Set the exact working window and unpaid break. Provider.ai calculates
+          Set the exact working window and unpaid break. VivaWorkbench calculates
           elapsed and payable hours automatically.
         </p>
-        <form className="modal-form [display:grid] [gap:15px] [&_label]:[display:grid] [&_label]:[gap:7px] [&_label]:[color:#555567] [&_label]:[font-size:10.5px] [&_label]:[font-weight:700] [&_input]:[width:100%] [&_input]:[border:1px_solid_#dfe3e8] [&_input]:[border-radius:10px] [&_input]:[padding:11px_12px] [&_input]:[background:white] [&_input]:[color:var(--ink)] [&_input]:[outline:0] [&_input]:[font-size:12px] [&_input]:[font-weight:400] [&_input]:[transition:border_.15s,box-shadow_.15s] [&_select]:[width:100%] [&_select]:[border:1px_solid_#dfe3e8] [&_select]:[border-radius:10px] [&_select]:[padding:11px_12px] [&_select]:[background:white] [&_select]:[color:var(--ink)] [&_select]:[outline:0] [&_select]:[font-size:12px] [&_select]:[font-weight:400] [&_select]:[transition:border_.15s,box-shadow_.15s] [&_textarea]:[width:100%] [&_textarea]:[border:1px_solid_#dfe3e8] [&_textarea]:[border-radius:10px] [&_textarea]:[padding:11px_12px] [&_textarea]:[background:white] [&_textarea]:[color:var(--ink)] [&_textarea]:[outline:0] [&_textarea]:[font-size:12px] [&_textarea]:[font-weight:400] [&_textarea]:[transition:border_.15s,box-shadow_.15s] [&_input:focus]:[border-color:#70a9eb] [&_input:focus]:[box-shadow:0_0_0_3px_rgba(98,86,232,.1)] [&_select:focus]:[border-color:#70a9eb] [&_select:focus]:[box-shadow:0_0_0_3px_rgba(98,86,232,.1)] [&_textarea:focus]:[border-color:#70a9eb] [&_textarea:focus]:[box-shadow:0_0_0_3px_rgba(98,86,232,.1)] [&_textarea]:[resize:vertical] [&_textarea]:[font-family:inherit]" onSubmit={onSubmit}>
+        <form className="modal-form [display:grid] [gap:15px] [&_label]:[display:grid] [&_label]:[gap:7px] [&_label]:[color:#555567] [&_label]:[font-size:11px] [&_label]:[font-weight:700] [&_input]:[width:100%] [&_input]:[border:1px_solid_#e2e7e4] [&_input]:[border-radius:10px] [&_input]:[padding:11px_12px] [&_input]:[background:white] [&_input]:[color:var(--ink)] [&_input]:[outline:0] [&_input]:[font-size:12px] [&_input]:[font-weight:400] [&_input]:[transition:border_.15s,box-shadow_.15s] [&_select]:[width:100%] [&_select]:[border:1px_solid_#e2e7e4] [&_select]:[border-radius:10px] [&_select]:[padding:11px_12px] [&_select]:[background:white] [&_select]:[color:var(--ink)] [&_select]:[outline:0] [&_select]:[font-size:12px] [&_select]:[font-weight:400] [&_select]:[transition:border_.15s,box-shadow_.15s] [&_textarea]:[width:100%] [&_textarea]:[border:1px_solid_#e2e7e4] [&_textarea]:[border-radius:10px] [&_textarea]:[padding:11px_12px] [&_textarea]:[background:white] [&_textarea]:[color:var(--ink)] [&_textarea]:[outline:0] [&_textarea]:[font-size:12px] [&_textarea]:[font-weight:400] [&_textarea]:[transition:border_.15s,box-shadow_.15s] [&_input:focus]:[border-color:#70a9eb] [&_input:focus]:[box-shadow:0_0_0_3px_rgba(98,86,232,.1)] [&_select:focus]:[border-color:#70a9eb] [&_select:focus]:[box-shadow:0_0_0_3px_rgba(98,86,232,.1)] [&_textarea:focus]:[border-color:#70a9eb] [&_textarea:focus]:[box-shadow:0_0_0_3px_rgba(98,86,232,.1)] [&_textarea]:[resize:vertical] [&_textarea]:[font-family:inherit]" onSubmit={onSubmit}>
           <label>
             Participant
             <select
@@ -134,13 +134,13 @@ export function ShiftEditor({
           {!shift && (
             <div className="flex flex-wrap items-center gap-1.5" aria-label="Selected shift dates">
               {selectedDates.map((date) => (
-                <span key={date} className="inline-flex items-center gap-1.5 rounded-md border border-brand-200 bg-brand-50 py-1.5 pl-2.5 pr-1.5 text-[10.5px] font-semibold text-brand-800">
+                <span key={date} className="inline-flex items-center gap-1.5 rounded-md border border-[#dfe4e1] bg-[#f4f6f5] py-1.5 pl-2.5 pr-1.5 text-[11px] font-semibold text-ink">
                   <input type="hidden" name="selectedDates" value={date} />
                   {compactDateLabel(date)}
                   {selectedDates.length > 1 && (
                     <button
                       type="button"
-                      className="grid size-5 place-items-center rounded text-brand-600 hover:bg-brand-100"
+                      className="grid size-5 place-items-center rounded text-brand-600 hover:bg-[#eceeed]"
                       aria-label={`Remove ${compactDateLabel(date)}`}
                       onClick={() => setSelectedDates((current) => current.filter((value) => value !== date))}
                     >
@@ -149,7 +149,7 @@ export function ShiftEditor({
                   )}
                 </span>
               ))}
-              <span className="text-[10px] text-[#858291]">
+              <span className="text-[11px] text-[#858291]">
                 {selectedDates.length === 1 ? "Choose another date above to add it" : `${selectedDates.length} dates selected`}
               </span>
             </div>
@@ -199,15 +199,15 @@ export function ShiftEditor({
           </div>
           {!shift && (
             <div className="overflow-hidden rounded-xl border border-[#e1e5ea] bg-white">
-              <button type="button" title="Repeat every selected weekday for the chosen duration" onClick={() => setRecurring((value) => !value)} className="flex w-full items-center gap-3 border-0 bg-white px-3.5 py-3 text-left hover:bg-[#fafbfd]" aria-expanded={recurring}>
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-100 text-brand-700"><CalendarRange size={17} /></span>
+              <button type="button" title="Repeat every selected weekday for the chosen duration" onClick={() => setRecurring((value) => !value)} className="flex w-full items-center gap-3 border-0 bg-white px-3.5 py-3 text-left hover:bg-[#f5f8f6]" aria-expanded={recurring}>
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#eceeed] text-ink"><CalendarRange size={17} /></span>
                 <span className="min-w-0 flex-1">
                   <strong className="block text-[12px] text-[#323b47]">Repeat weekly</strong>
-                  <small className="mt-0.5 block text-[10px] text-[#858291]">Repeat every selected day each week.</small>
+                  <small className="mt-0.5 block text-[11px] text-[#858291]">Repeat every selected day each week.</small>
                 </span>
                 <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${recurring ? "bg-brand-600" : "bg-[#d7d7df]"}`}><i className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform ${recurring ? "translate-x-[18px]" : "translate-x-0.5"}`} /></span>
               </button>
-              {recurring && <label className="grid gap-1.5 border-t border-[#e5edf7] bg-[#fafbfd] px-3.5 py-3 text-[10px] font-bold text-[#555567]">
+              {recurring && <label className="grid gap-1.5 border-t border-[#e5edf7] bg-[#f5f8f6] px-3.5 py-3 text-[11px] font-bold text-[#555567]">
                 Repeat for
                 <select name="recurrenceMonths" defaultValue="1" className="w-full rounded-lg border border-[#d9e3ee] bg-white px-3 py-2.5 text-[12px] font-normal text-ink outline-none focus:border-[#70a9eb] focus:ring-3 focus:ring-[#569ae8]/10">
                   <option value="1">Weekly for 1 month</option>
@@ -222,12 +222,12 @@ export function ShiftEditor({
           <div className="modal-actions [display:flex] [justify-content:flex-end] [gap:9px] [padding-top:5px]">
             <button
               type="button"
-              className="secondary-button [background:white] [border:1px_solid_var(--border)] [border-radius:10px] [padding:10px_13px] [display:flex] [align-items:center] [gap:7px] [font-size:11.5px] [font-weight:600] [cursor:pointer] max-[570px]:[padding-inline:8px] [font-size:12.5px] [font-size:14px]"
+              className="secondary-button [display:flex] [align-items:center] [gap:7px] max-[570px]:[padding-inline:8px] "
               onClick={onClose}
             >
               Cancel
             </button>
-            <button className="primary-button [border:0] [color:white] [background:#222a36] [border-radius:10px] [padding:10px_16px] [font-size:12px] [font-weight:600] [cursor:pointer] [box-shadow:0_6px_15px_rgba(36,34,54,.14)] [background:var(--purple)] [display:flex] [align-items:center] [gap:8px] [padding:11px_16px] [&:disabled]:[opacity:.65] [&:disabled]:[cursor:wait] [font-size:12.5px] [font-size:14px]">
+            <button className="primary-button [display:flex] [align-items:center] [gap:8px] [&:disabled]:[opacity:.65] [&:disabled]:[cursor:wait] ">
               {shift ? "Save shift changes" : "Check and create shift"}
               <Check />
             </button>

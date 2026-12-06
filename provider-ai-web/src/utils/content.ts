@@ -1,20 +1,4 @@
-import {
-  BarChart3,
-  BookOpenCheck,
-  BriefcaseBusiness,
-  CalendarDays,
-  CircleDollarSign,
-  Inbox,
-  ClipboardCheck,
-  FolderOpen,
-  LayoutDashboard,
-  Plug,
-  Target,
-  ShieldCheck,
-  Users,
-  UsersRound,
-  type LucideIcon,
-} from "lucide-react";
+import { BookOpenCheck, BriefcaseBusiness, CalendarCheck2, CalendarDays, NotebookPen, UserCog, CircleDollarSign, ChartNoAxesCombined, ClipboardCheck, FolderOpen, LayoutDashboard, Plug, Settings, ShieldCheck, Users, UsersRound, type LucideIcon, Bot, Trash2, ChartColumn, Inbox, Siren, House } from "lucide-react";
 import type { CandidateStage, Page } from "../types";
 
 export interface NavigationItem {
@@ -31,24 +15,33 @@ export interface NavigationGroup {
 
 export const primaryNavigation: NavigationGroup[] = [
   { label: "Workspace", items: [
-    { id: "dashboard", label: "Overview", icon: LayoutDashboard },
+    { id: "dashboard", label: "Home", icon: LayoutDashboard },
+    { id: "bots", label: "Bots", icon: Bot },
+    { id: "leads", label: "Leads", icon: Inbox },
   ] },
   { label: "Service delivery", items: [
+    { id: "shifts", label: "My shifts", icon: CalendarCheck2 },
     { id: "participants", label: "Participants", icon: UsersRound },
-    { id: "roster", label: "Roster", icon: CalendarDays, badge: "4" },
-    { id: "inbox", label: "Shared inbox", icon: Inbox, badge: "8" },
+    { id: "homes", label: "Homes", icon: House },
+    { id: "roster", label: "Roster", icon: CalendarDays },
+    { id: "notes", label: "Shift notes", icon: NotebookPen },
+    { id: "incidents", label: "Incidents", icon: Siren },
   ] },
   { label: "Workforce", items: [
-    { id: "people", label: "People", icon: Users },
-    { id: "recruitment", label: "Recruitment", icon: BriefcaseBusiness, badge: "5" },
-    { id: "goals", label: "Goals & performance", icon: Target, badge: "3" },
+    { id: "people", label: "Workforce", icon: Users },
+    { id: "recruitment", label: "Recruitment", icon: BriefcaseBusiness },
   ] },
-  { label: "Business", items: [
-    { id: "compliance", label: "Quality & compliance", icon: ShieldCheck, badge: "12" },
-    { id: "finance", label: "Finance & claims", icon: CircleDollarSign },
-    { id: "analytics", label: "Analytics", icon: BarChart3 },
+  { label: "Operations", items: [
+    { id: "finance", label: "Accounting & payroll", icon: CircleDollarSign },
+    { id: "compliance", label: "Compliance", icon: ShieldCheck },
+    { id: "analytics", label: "Analytics", icon: ChartColumn },
+    { id: "reports", label: "Reports", icon: ChartNoAxesCombined },
+  ] },
+  { label: "Administration", items: [
+    { id: "settings", label: "Settings", icon: Settings },
+    { id: "access", label: "Team & access", icon: UserCog },
     { id: "integrations", label: "Integrations", icon: Plug },
-    { id: "access", label: "Roles & access", icon: ShieldCheck },
+    { id: "trash", label: "Trash", icon: Trash2 },
   ] },
 ];
 
