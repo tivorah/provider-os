@@ -170,8 +170,8 @@ Store versioned layout JSON per user/role, but keep widget definitions server-co
 Recommended repositories:
 
 - `provider-ai-backend`: TypeScript monorepo for core APIs, workers and integrations, plus a separately deployable Python/FastAPI AI/optimisation service;
-- `provider-ai-web`: React + TypeScript web application;
-- `provider-ai-mobile-rostering`: React Native + TypeScript, iOS and Android.
+- `vivaworkbench-web`: React + TypeScript web application;
+- `vivaworkbench-mobile-rostering`: React Native + TypeScript, iOS and Android.
 
 If strict repository purity is preferred, split the Python service into `provider-ai-intelligence` later. FastAPI is a Python framework; the core Node service can use NestJS or Fastify.
 

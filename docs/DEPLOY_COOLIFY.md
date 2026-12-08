@@ -4,8 +4,8 @@ VivaWorkbench runs as two containers on its own server:
 
 | App | Address | Built from | Port |
 |---|---|---|---|
-| Web app | `https://vivaworkbench.com` (and `www.`) | `tivorah/provider.ai-web`, `Dockerfile` | 80 |
-| API | `https://api.vivaworkbench.com` | `tivorah/provider.ai-api`, `Dockerfile` | 4000 |
+| Web app | `https://vivaworkbench.com` (and `www.`) | `tivorah/vivaworkbench-web`, `Dockerfile` | 80 |
+| API | `https://api.vivaworkbench.com` | `tivorah/vivaworkbench-api`, `Dockerfile` | 4000 |
 
 The database stays on Aiven, so the server holds no participant data at rest. Both Dockerfiles have been test-built,
 and the API container was run against a clean database: it applied all migrations, started, and passed its health check.
@@ -54,12 +54,12 @@ In the **Aiven console** for the VivaWorkbench database:
 
 ## 5. Push the code
 
-Coolify builds from the standalone repos `tivorah/provider.ai-api` and `tivorah/provider.ai-web`, not from
+Coolify builds from the standalone repos `tivorah/vivaworkbench-api` and `tivorah/vivaworkbench-web`, not from
 `provider-os`. Work happens in `provider-os`, so before each deploy:
 
 1. Merge the change into `provider-os` `main`.
-2. Re-sync the app repos: copy `provider-ai-api` and `provider-ai-web` (tracked files only, never the local
-   secrets in `provider-ai-api`) into their repos and push to `main`. Each repo keeps its own lockfile, Dockerfile and CI.
+2. Re-sync the app repos: copy `vivaworkbench-api` and `vivaworkbench-web` (tracked files only, never the local
+   secrets in `vivaworkbench-api`) into their repos and push to `main`. Each repo keeps its own lockfile, Dockerfile and CI.
 3. Wait for the app repo's CI to pass. With Auto Deploy on (section 7), the push to its `main` redeploys it.
 
 ## 6. Create the project in Coolify
@@ -69,10 +69,10 @@ GitHub repository and both on the **new server**.
 
 ### 6a. The API (add this first)
 
-If `provider.ai-api` or `provider.ai-web` isn't in the repository list, give Coolify's GitHub app access to them first
+If `vivaworkbench-api` or `vivaworkbench-web` isn't in the repository list, give Coolify's GitHub app access to them first
 (GitHub › Settings › Applications › the Coolify app › Configure › Repository access).
 
-**+ New › Public/Private Repository** (GitHub app) › `provider.ai-api` › branch `main`, then:
+**+ New › Public/Private Repository** (GitHub app) › `vivaworkbench-api` › branch `main`, then:
 
 - **Build pack:** Dockerfile
 - **Base directory:** `/`
@@ -105,7 +105,7 @@ INTEGRATION_ENCRYPTION_KEY=   # openssl rand -base64 32   (keep it safe: losing 
 
 Paste the CA certificate on one line, with each line break written as `\n`.
 
-Then copy over the services you use from your local `provider-ai-api/.env`, with the addresses switched to the API's domain:
+Then copy over the services you use from your local `vivaworkbench-api/.env`, with the addresses switched to the API's domain:
 
 ```
 ANTHROPIC_API_KEY=...
@@ -123,7 +123,7 @@ Database migrations run each time the API starts. Set `RUN_MIGRATIONS=false` to 
 
 ### 6b. The web app
 
-**+ New › Public/Private Repository** › `provider.ai-web` › branch `main`, then:
+**+ New › Public/Private Repository** › `vivaworkbench-web` › branch `main`, then:
 
 - **Build pack:** Dockerfile
 - **Base directory:** `/`

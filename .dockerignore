@@ -8,11 +8,11 @@
 **/*.tsbuildinfo
 **/.DS_Store
 .git
-provider-ai-mobile
-provider-ai-api/.local-postgres
-provider-ai-api/.local-seed-password
-provider-ai-api/.aiven-seed-password
-provider-ai-api/.aiven-demo-logins.md
-provider-ai-api/ca.pem
+vivaworkbench-mobile
+vivaworkbench-api/.local-postgres
+vivaworkbench-api/.local-seed-password
+vivaworkbench-api/.aiven-seed-password
+vivaworkbench-api/.aiven-demo-logins.md
+vivaworkbench-api/ca.pem
 **/.expo
 docs

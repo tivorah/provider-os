@@ -3,9 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "workspaces": [
-    "provider-ai-api",
-    "provider-ai-web",
-    "provider-ai-mobile"
+    "vivaworkbench-api",
+    "vivaworkbench-web",
+    "vivaworkbench-mobile"
   ],
   "scripts": {
     "dev": "npm run dev:web",

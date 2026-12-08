@@ -16,9 +16,9 @@ This repository is being rebuilt against the September 2026 VivaWorkbench NDIS P
 
 ## Applications
 
-- `provider-ai-api` — Node.js, TypeScript and Fastify API
-- `provider-ai-web` — React, TypeScript and Vite web application
-- `provider-ai-mobile` — Expo worker roster and shift-note application
+- `vivaworkbench-api` — Node.js, TypeScript and Fastify API
+- `vivaworkbench-web` — React, TypeScript and Vite web application
+- `vivaworkbench-mobile` — Expo worker roster and shift-note application
 
 The web and mobile apps share the authenticated, tenant-scoped API. The worker app has a focused assigned-roster and reviewed shift-note flow.
 
@@ -78,11 +78,11 @@ Start PostgreSQL:
 docker compose up -d postgres
 ```
 
-Create the API environment file from `provider-ai-api/.env.example`, set a random `AUTH_SECRET`, then apply migrations:
+Create the API environment file from `vivaworkbench-api/.env.example`, set a random `AUTH_SECRET`, then apply migrations:
 
 ```bash
 set -a
-source provider-ai-api/.env
+source vivaworkbench-api/.env
 set +a
 npm run db:migrate --workspace @provider-ai/api
 npm run dev:all
@@ -96,21 +96,21 @@ SEED_DEMO_DATA=true SEED_ADMIN_PASSWORD='your-own-strong-local-password' npm run
 
 The seed skips an existing Harbour Care workspace and refuses databases containing other organisations. It does not reset account passwords or roles. See [local demo accounts](./docs/SEEDED_LOGIN_ACCOUNTS.md).
 
-For mobile, set `EXPO_PUBLIC_API_URL` in `provider-ai-mobile/.env` to the API address reachable from the device, then run `npm run start --workspace @provider-ai/mobile`. AI note drafting is optional and configured only on the API; see [mobile setup](./provider-ai-mobile/README.md).
+For mobile, set `EXPO_PUBLIC_API_URL` in `vivaworkbench-mobile/.env` to the API address reachable from the device, then run `npm run start --workspace @provider-ai/mobile`. AI note drafting is optional and configured only on the API; see [mobile setup](./vivaworkbench-mobile/README.md).
 
 Production refuses to start without `DATABASE_URL`, a strong `AUTH_SECRET`, and `BETTER_AUTH_URL` set to the public HTTPS API origin. Run migration `0007_better_auth.sql` before starting the updated API: it copies existing Argon2 password hashes into Better Auth credential accounts without changing account passwords. Previous custom JWT sessions expire at this migration; users sign in again. New sessions and password checks are handled by Better Auth, while API membership and role checks remain server-side.
 
-The current local development database is stored in the ignored `provider-ai-api/.local-postgres` directory and runs on `127.0.0.1:55432`. The API `.env` is configured for that instance and API port `4101`, since ports `4000` and `4001` are used by other projects in this workspace (Nanambinia's web app needs `4001`). Restart PostgreSQL after a machine reboot with:
+The current local development database is stored in the ignored `vivaworkbench-api/.local-postgres` directory and runs on `127.0.0.1:55432`. The API `.env` is configured for that instance and API port `4101`, since ports `4000` and `4001` are used by other projects in this workspace (Nanambinia's web app needs `4001`). Restart PostgreSQL after a machine reboot with:
 
 ```bash
-pg_ctl -D provider-ai-api/.local-postgres -o '-p 55432 -h 127.0.0.1' -l provider-ai-api/.local-postgres.log start
+pg_ctl -D vivaworkbench-api/.local-postgres -o '-p 55432 -h 127.0.0.1' -l vivaworkbench-api/.local-postgres.log start
 ```
 
 For a new setup, the compose service uses port `5432`; update `DATABASE_URL` accordingly. Keep database credentials out of `VITE_` and `EXPO_PUBLIC_` variables.
 
 ### Managed PostgreSQL with Aiven
 
-Use a **dedicated VivaWorkbench** Aiven database and user. Put its Service URI in the API-only `DATABASE_URL`. For staging, `sslmode=require` encrypts the connection without verifying the server certificate. For production, use `sslmode=verify-full` and save the Aiven CA certificate as ignored `provider-ai-api/ca.pem`, set `DATABASE_CA_CERT_FILE` to its absolute path, or put its PEM in `DATABASE_CA_CERT` with newlines encoded as `\n`. The API rejects `sslmode=no-verify`; production requires the CA certificate. Set `DATABASE_POOL_MAX` and `DATABASE_AUTH_POOL_MAX` so their sum plus two rate-limit connections per API replica stays below the Aiven connection limit. Connection and statement timeouts are configured separately in the API environment.
+Use a **dedicated VivaWorkbench** Aiven database and user. Put its Service URI in the API-only `DATABASE_URL`. For staging, `sslmode=require` encrypts the connection without verifying the server certificate. For production, use `sslmode=verify-full` and save the Aiven CA certificate as ignored `vivaworkbench-api/ca.pem`, set `DATABASE_CA_CERT_FILE` to its absolute path, or put its PEM in `DATABASE_CA_CERT` with newlines encoded as `\n`. The API rejects `sslmode=no-verify`; production requires the CA certificate. Set `DATABASE_POOL_MAX` and `DATABASE_AUTH_POOL_MAX` so their sum plus two rate-limit connections per API replica stays below the Aiven connection limit. Connection and statement timeouts are configured separately in the API environment.
 
 When the API is behind a reverse proxy, set `TRUST_PROXY=true` and list only its trusted addresses or CIDR ranges in `TRUST_PROXY_CIDRS`. Otherwise leave proxy trust disabled.
 

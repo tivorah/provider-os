@@ -4,7 +4,7 @@ Status: proposed (not started)
 
 ## Context
 
-The workspace assistant (Sage, `provider-ai-api/src/ai/assistant.ts`) answers questions by calling read tools that query Postgres live. That works well for structured records such as shifts, workers, participants and invoices, because exact queries return exact answers.
+The workspace assistant (Sage, `vivaworkbench-api/src/ai/assistant.ts`) answers questions by calling read tools that query Postgres live. That works well for structured records such as shifts, workers, participants and invoices, because exact queries return exact answers.
 
 It does not work for free text that people search by meaning, for example "has anyone recorded falls for this participant?" or "what does our policy say about medication refusals?". Keyword search misses paraphrases, and the assistant cannot read every note or document on each question. Embedding that text as vectors and searching by similarity solves this.
 
@@ -61,7 +61,7 @@ AI_EMBEDDINGS_ALLOWED_ORGANISATIONS=
 
 Changing the model or the dimensions requires re-embedding everything, so record the model on each row.
 
-**Schema** (new Drizzle migration in `provider-ai-api/drizzle/`):
+**Schema** (new Drizzle migration in `vivaworkbench-api/drizzle/`):
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS vector;
