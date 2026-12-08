@@ -84,19 +84,19 @@ Create the API environment file from `vivaworkbench-api/.env.example`, set a ran
 set -a
 source vivaworkbench-api/.env
 set +a
-npm run db:migrate --workspace @provider-ai/api
+npm run db:migrate --workspace @vivaworkbench/api
 npm run dev:all
 ```
 
 Seed only a local development database with synthetic records:
 
 ```bash
-SEED_DEMO_DATA=true SEED_ADMIN_PASSWORD='your-own-strong-local-password' npm run db:seed --workspace @provider-ai/api
+SEED_DEMO_DATA=true SEED_ADMIN_PASSWORD='your-own-strong-local-password' npm run db:seed --workspace @vivaworkbench/api
 ```
 
 The seed skips an existing Harbour Care workspace and refuses databases containing other organisations. It does not reset account passwords or roles. See [local demo accounts](./docs/SEEDED_LOGIN_ACCOUNTS.md).
 
-For mobile, set `EXPO_PUBLIC_API_URL` in `vivaworkbench-mobile/.env` to the API address reachable from the device, then run `npm run start --workspace @provider-ai/mobile`. AI note drafting is optional and configured only on the API; see [mobile setup](./vivaworkbench-mobile/README.md).
+For mobile, set `EXPO_PUBLIC_API_URL` in `vivaworkbench-mobile/.env` to the API address reachable from the device, then run `npm run start --workspace @vivaworkbench/mobile`. AI note drafting is optional and configured only on the API; see [mobile setup](./vivaworkbench-mobile/README.md).
 
 Production refuses to start without `DATABASE_URL`, a strong `AUTH_SECRET`, and `BETTER_AUTH_URL` set to the public HTTPS API origin. Run migration `0007_better_auth.sql` before starting the updated API: it copies existing Argon2 password hashes into Better Auth credential accounts without changing account passwords. Previous custom JWT sessions expire at this migration; users sign in again. New sessions and password checks are handled by Better Auth, while API membership and role checks remain server-side.
 

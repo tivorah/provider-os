@@ -8,10 +8,10 @@ ENV VITE_API_URL=$VITE_API_URL VITE_DATA_MODE=$VITE_DATA_MODE
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY vivaworkbench-web/package.json vivaworkbench-web/
-RUN npm ci --workspace @provider-ai/web --include-workspace-root=false --no-audit --no-fund
+RUN npm ci --workspace @vivaworkbench/web --include-workspace-root=false --no-audit --no-fund
 COPY vivaworkbench-web vivaworkbench-web
 RUN test -n "$VITE_API_URL" || (echo "VITE_API_URL build variable is required (the API's public address)" && exit 1)
-RUN npm run build --workspace @provider-ai/web
+RUN npm run build --workspace @vivaworkbench/web
 
 FROM nginx:1.27-alpine AS runtime
 COPY vivaworkbench-web/nginx.conf /etc/nginx/conf.d/default.conf

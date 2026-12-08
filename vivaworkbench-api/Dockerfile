@@ -4,17 +4,17 @@ FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY vivaworkbench-api/package.json vivaworkbench-api/
-RUN npm ci --workspace @provider-ai/api --include-workspace-root=false --no-audit --no-fund
+RUN npm ci --workspace @vivaworkbench/api --include-workspace-root=false --no-audit --no-fund
 COPY vivaworkbench-api/tsconfig.json vivaworkbench-api/
 COPY vivaworkbench-api/src vivaworkbench-api/src
-RUN npm run build --workspace @provider-ai/api
+RUN npm run build --workspace @vivaworkbench/api
 
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=4000
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY vivaworkbench-api/package.json vivaworkbench-api/
-RUN npm ci --workspace @provider-ai/api --include-workspace-root=false --omit=dev --no-audit --no-fund && npm cache clean --force
+RUN npm ci --workspace @vivaworkbench/api --include-workspace-root=false --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/vivaworkbench-api/dist vivaworkbench-api/dist
 COPY vivaworkbench-api/drizzle vivaworkbench-api/drizzle
 COPY vivaworkbench-api/docker-entrypoint.sh vivaworkbench-api/docker-entrypoint.sh

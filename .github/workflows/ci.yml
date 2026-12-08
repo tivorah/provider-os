@@ -36,4 +36,4 @@ jobs:
         run: npm test
 
       - name: Build web
-        run: npm run build --workspace @provider-ai/web
+        run: npm run build --workspace @vivaworkbench/web
