@@ -55,9 +55,9 @@ In the **Aiven console** for the VivaWorkbench database:
 ## 5. Push the code
 
 Coolify builds from the standalone repos `tivorah/vivaworkbench-api` and `tivorah/vivaworkbench-web`, not from
-`provider-os`. Work happens in `provider-os`, so before each deploy:
+`vivaworkbench`. Work happens in `vivaworkbench`, so before each deploy:
 
-1. Merge the change into `provider-os` `main`.
+1. Merge the change into `vivaworkbench` `main`.
 2. Re-sync the app repos: copy `vivaworkbench-api` and `vivaworkbench-web` (tracked files only, never the local
    secrets in `vivaworkbench-api`) into their repos and push to `main`. Each repo keeps its own lockfile, Dockerfile and CI.
 3. Wait for the app repo's CI to pass. With Auto Deploy on (section 7), the push to its `main` redeploys it.
