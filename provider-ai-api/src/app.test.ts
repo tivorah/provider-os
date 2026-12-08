@@ -960,6 +960,61 @@ test("people can be added to the workforce directly by roles that manage recruit
   } finally { await app.close(); }
 });
 
+test("Indeed: the feed lists only roles switched on for Indeed, each with a readable public page that leads to Apply", async () => {
+  const repository = new MemoryRepository();
+  const app = buildApp({ repository, authSecret: "test-secret-that-is-long-enough-1234", logger: false });
+  try {
+    const owner = await app.inject({ method: "POST", url: "/v1/auth/register", payload: workspace("indeed-owner@test.local", "Harbour & Co <Care>") });
+    const cookie = { cookie: cookieFrom(owner) };
+    const slug = owner.json().data.organisation.slug;
+    const role = { title: "Disability Support Worker", location: "Parramatta, NSW 2150", employmentType: "casual", description: "Support participants in the community.\n\n- Driver licence\n- NDIS worker screening\n\nTricky ]]> <b>text</b> & more" };
+    const indeed = (await app.inject({ method: "POST", url: "/v1/jobs", headers: cookie, payload: { ...role, status: "open", channels: ["Indeed"] } })).json().data.id;
+    await app.inject({ method: "POST", url: "/v1/jobs", headers: cookie, payload: { ...role, title: "Careers only", status: "open", channels: ["Careers page"] } });
+    await app.inject({ method: "POST", url: "/v1/jobs", headers: cookie, payload: { ...role, title: "No channels recorded", status: "open", channels: [] } });
+    const paused = (await app.inject({ method: "POST", url: "/v1/jobs", headers: cookie, payload: { ...role, title: "Paused later", status: "open", channels: ["Indeed", "Careers page"] } })).json().data.id;
+    assert.equal((await app.inject({ method: "PATCH", url: `/v1/jobs/${paused}`, headers: cookie, payload: { ...role, title: "Paused later", status: "paused" } })).statusCode, 200);
+
+    const feed = await app.inject({ method: "GET", url: "/v1/public/feeds/indeed.xml" });
+    assert.equal(feed.statusCode, 200);
+    assert.match(feed.headers["content-type"] as string, /application\/xml/);
+    const xml = feed.body;
+    assert.equal((xml.match(/<job>/g) ?? []).length, 1, "only the open role switched on for Indeed");
+    assert.match(xml, new RegExp(`<referencenumber>${indeed}</referencenumber>`));
+    assert.match(xml, /<company>Harbour &amp; Co &lt;Care&gt;<\/company>/);
+    assert.match(xml, /<city>Parramatta<\/city>\s*<state>NSW<\/state>\s*<country>AU<\/country>\s*<postalcode>2150<\/postalcode>/);
+    assert.match(xml, /<jobtype>casual<\/jobtype>/);
+    assert.match(xml, /<url>[^<]*\/v1\/public\/jobs\/[0-9a-f-]+\/page\?source=Indeed<\/url>/);
+    // The description is HTML inside CDATA, with the typed list kept and anything typed as markup escaped.
+    assert.match(xml, /<description><!\[CDATA\[<p>Support participants in the community\.<\/p>\n<ul><li>Driver licence<\/li><li>NDIS worker screening<\/li><\/ul>/);
+    assert.match(xml, /Tricky \]\]&gt; &lt;b&gt;text&lt;\/b&gt; &amp; more/);
+    assert.equal((xml.match(/\]\]>/g) ?? []).length, 1, "nothing typed can end the CDATA section early");
+    assert.doesNotMatch(xml, /Careers only|No channels recorded|Paused later/);
+
+    const page = await app.inject({ method: "GET", url: `/v1/public/jobs/${indeed}/page` });
+    assert.equal(page.statusCode, 200);
+    assert.match(page.headers["content-type"] as string, /text\/html/);
+    assert.match(page.headers["content-security-policy"] as string, /script-src|default-src 'none'/);
+    assert.match(page.body, /<h1>Disability Support Worker<\/h1>/);
+    assert.match(page.body, /"@type":"JobPosting"/);
+    assert.match(page.body, /"addressRegion":"NSW"/);
+    assert.doesNotMatch(page.body, /<b>text<\/b>/, "typed markup is shown as text");
+    assert.match(page.body, new RegExp(`href="[^"]*#/careers/${slug}\\?job=${indeed}"`));
+    assert.equal((await app.inject({ method: "GET", url: `/v1/public/jobs/${paused}/page` })).statusCode, 404);
+    assert.equal((await app.inject({ method: "GET", url: "/v1/public/jobs/not-a-uuid/page" })).statusCode, 404);
+
+    // Indeed sends applicants to the role on the careers page: it opens there by link only, and takes applications.
+    const listed = await app.inject({ method: "GET", url: `/v1/public/careers/${slug}` });
+    assert.deepEqual(listed.json().data.jobs.map((job: { title: string }) => job.title), ["Careers only", "No channels recorded"].filter((title) => listed.json().data.jobs.some((job: { title: string }) => job.title === title)));
+    assert.equal(listed.json().data.jobs.some((job: { id: string }) => job.id === indeed), false);
+    const linked = await app.inject({ method: "GET", url: `/v1/public/careers/${slug}?job=${indeed}` });
+    assert.equal(linked.json().data.jobs.some((job: { id: string }) => job.id === indeed), true);
+    const person = { firstName: "Ana", lastName: "Silva", email: "ana@example.com", location: "Penrith, NSW" };
+    assert.equal((await app.inject({ method: "POST", url: `/v1/public/careers/${slug}/jobs/${indeed}/apply`, payload: person })).statusCode, 201);
+  } finally {
+    await app.close();
+  }
+});
+
 test("public careers page lists only advertised open roles and takes applications into the pipeline", async () => {
   const repository = new MemoryRepository();
   const app = buildApp({ repository, authSecret: "test-secret-that-is-long-enough-1234", logger: false });
@@ -1616,6 +1671,26 @@ test("email: messages are built safely, Zoho's region is checked, and nothing wo
   assert.equal((await app.inject({ method: "GET", url: `/v1/mail/mailboxes/${randomUUID()}/messages`, headers: { cookie } })).statusCode, 503);
   assert.equal((await app.inject({ method: "GET", url: "/v1/mail/google/callback?code=x&state=y" })).statusCode, 302, "the return address always sends the browser back, even when refused");
   await app.close();
+});
+
+// ── Integration sign-in return ─────────────────────────────────────────────────
+test("a failed integration sign-in goes back to the Integrations screen it started on, saying why", async () => {
+  const prior = { secret: process.env.AUTH_SECRET, origins: process.env.WEB_ORIGINS, app: process.env.WEB_APP_URL };
+  process.env.AUTH_SECRET = secret; process.env.WEB_ORIGINS = "https://example.test,https://www.example.test"; delete process.env.WEB_APP_URL;
+  const { signOAuthState } = await import("./integrations/crypto.js");
+  const app = buildApp({ repository: new MemoryRepository(), authSecret: secret, logger: false });
+  try {
+    const state = (fields: Record<string, string>) => signOAuthState({ integration: "xero", organisationId: randomUUID(), userId: randomUUID(), nonce: randomUUID(), expiresAt: String(Date.now() + 60_000), ...fields });
+    const go = async (query: string) => { const response = await app.inject({ method: "GET", url: `/v1/integrations/xero/callback?${query}` }); assert.equal(response.statusCode, 302); return response.headers.location; };
+    assert.equal(await go(`error=access_denied&state=${state({ from: "https://www.example.test" })}`), "https://www.example.test/#/integrations?integration=xero&status=error&reason=denied", "cancelled at Xero: back to the www address it started on");
+    assert.equal(await go(`code=x&state=${state({ from: "https://example.test", expiresAt: "1" })}`), "https://example.test/#/integrations?integration=xero&status=error&reason=expired");
+    assert.equal(await go(`code=x&state=${state({})}`), "https://example.test/#/integrations?integration=xero&status=error&reason=forbidden", "a person who is not a member any more");
+    assert.equal(await go(`error=access_denied&state=${state({ from: "https://evil.example" })}`), "https://example.test/#/integrations?integration=xero&status=error&reason=denied", "an address that is not ours is never followed");
+    assert.equal(await go("code=x&state=forged"), "https://example.test/#/integrations?integration=xero&status=error&reason=expired", "an unreadable state still lands on Integrations");
+  } finally {
+    await app.close();
+    for (const [key, value] of [["AUTH_SECRET", prior.secret], ["WEB_ORIGINS", prior.origins], ["WEB_APP_URL", prior.app]] as const) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+  }
 });
 
 // ── Two-step sign-in by email ──────────────────────────────────────────────────
