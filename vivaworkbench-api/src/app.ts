@@ -37,6 +37,7 @@ import { jobFeedRoutes } from "./routes/job-feeds.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { homeRoutes } from "./routes/homes.js";
 import { budgetRoutes } from "./routes/budgets.js";
+import { documentRoutes } from "./routes/documents.js";
 import { leadConnectionRoutes } from "./routes/lead-connections.js";
 import { leadRoutes, publicLeadRoutes } from "./routes/leads.js";
 import { eventRoutes } from "./routes/events.js";
@@ -125,6 +126,7 @@ export function buildApp(options: BuildOptions = {}) {
     api.register(aiUsageRoutes);
     api.register(homeRoutes);
     api.register(budgetRoutes);
+    api.register(documentRoutes);
     api.register(leadRoutes);
     api.register(leadConnectionRoutes);
     api.register(publicLeadRoutes);

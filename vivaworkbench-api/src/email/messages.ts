@@ -183,3 +183,25 @@ export function leadAlertEmail(input: { to: string[]; organisation: string; kind
     footnote: `You get these because you look after leads at ${input.organisation}.`,
   };
 }
+
+/**
+ * Policies and procedures someone must read and acknowledge: sent when a document is published (`kind: "new"`) and by
+ * Dot as a reminder. Document titles are the business's own policy names, never about a participant.
+ */
+export function documentsToReadEmail(input: { to: string; firstName: string; organisation: string; kind: "new" | "reminder"; documents: Array<{ reference: string; title: string; due: string; overdue?: boolean }>; botName?: string; reminder?: number; replyTo?: string }): EmailMessage {
+  const one = input.documents.length === 1;
+  const first = input.documents[0]!;
+  return {
+    to: [input.to], organisation: input.organisation, replyTo: input.replyTo,
+    subject: input.kind === "new" ? `Please read: ${first.title} · ${input.organisation}` : `${one ? "A policy is" : `${input.documents.length} policies are`} waiting for you to read · ${input.organisation}`,
+    eyebrow: input.kind === "new" ? "Policies and procedures" : `${input.botName ?? "Reminder"} · policies to read`,
+    heading: input.kind === "new" ? `${input.firstName}, there is ${first.reference.startsWith("PRO") ? "a procedure" : "a policy"} to read` : `${input.firstName}, ${one ? "a policy is" : "some policies are"} still to read`,
+    paragraphs: [
+      input.kind === "new" ? `${input.organisation} has published ${one ? "a document" : "documents"} you need to read and acknowledge.` : `${one ? "This document is" : "These documents are"} still waiting for you to read and acknowledge${input.reminder && input.reminder > 1 ? ` (reminder ${input.reminder})` : ""}.`,
+      "Open each one, read it, then press \"I have read and understood this\". It takes a few minutes and is part of how the business shows it meets the NDIS Practice Standards.",
+    ],
+    points: input.documents.slice(0, 10).map((document) => ({ text: `${document.reference} ${document.title}: ${document.overdue ? "overdue since" : "by"} ${document.due}`, tone: document.overdue ? "warning" as const : "info" as const })),
+    button: { label: one ? "Read it now" : "Read them now", url: webUrl("/#/documents") },
+    footnote: "Questions about a policy? Ask your manager or the person who owns it.",
+  };
+}
