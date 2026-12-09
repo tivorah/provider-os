@@ -236,3 +236,32 @@ export function workerLeftEmail(input: { to: string[]; organisation: string; nam
     button: { label: input.upcoming ? "Open the roster" : "Open Workforce", url: webUrl(input.upcoming ? "/#/roster" : "/#/people") },
   };
 }
+
+/** Sent to the sign-in being folded into another: the code that proves it is theirs. */
+export function mergeCodeEmail(input: { to: string; firstName: string; code: string; keepEmail: string; minutes: number }): EmailMessage {
+  return {
+    to: [input.to],
+    subject: `${input.code} is your code to combine VivaWorkbench sign-ins`,
+    eyebrow: "Combine sign-ins", heading: `${input.code.slice(0, 3)} ${input.code.slice(3)}`,
+    paragraphs: [
+      `${input.firstName}, someone signed in as ${input.keepEmail} asked to combine this sign-in (${input.to}) into theirs. If that is you, enter this code to see what will move.`,
+      `It works once, for ${input.minutes} minutes. Once combined, you sign in with ${input.keepEmail} only, and this email stops working for VivaWorkbench.`,
+    ],
+    footnote: "If you did not ask for this, someone knows this sign-in's password. Do not share the code. Sign in and change your password.",
+  };
+}
+
+/** Sent to both addresses once two sign-ins are combined. */
+export function mergeDoneEmail(input: { to: string[]; keepEmail: string; otherEmail: string; businesses: string[] }): EmailMessage {
+  return {
+    to: input.to,
+    subject: "Your VivaWorkbench sign-ins were combined",
+    eyebrow: "Combine sign-ins", heading: "Two sign-ins are now one",
+    paragraphs: [
+      `${input.otherEmail} was combined into ${input.keepEmail}. From now on, sign in with ${input.keepEmail}. The password for ${input.otherEmail} no longer works.`,
+      input.businesses.length ? `These businesses moved across: ${input.businesses.join(", ")}. Your shifts, records and pay there are unchanged.` : "Your shifts, records and pay are unchanged.",
+    ],
+    button: { label: "Sign in", url: webUrl("/") },
+    footnote: "If you did not do this, contact the businesses you work for straight away.",
+  };
+}

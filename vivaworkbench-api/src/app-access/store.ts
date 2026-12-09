@@ -17,6 +17,7 @@ import { createHmac, randomInt } from "node:crypto";
 import type postgres from "postgres";
 import { createDatabaseClient } from "../db/connection.js";
 import { workerLinkMethods } from "./worker-links.js";
+import { signInMergeMethods } from "./sign-in-merge.js";
 
 export const ACCESS_CODE_DAYS = 7;
 /** How long a link code can last, in days. Null: until it is used or cancelled. */
@@ -70,6 +71,7 @@ export function createAppAccessStore(databaseUrl: string) {
 
   return {
     ...workerLinkMethods(sql),
+    ...signInMergeMethods(sql),
     close: () => sql.end({ timeout: 2 }),
     async ready() { try { await sql`select 1 from worker_access_codes limit 1`; return true; } catch (error) { if (missing(error)) return false; throw error; } },
 

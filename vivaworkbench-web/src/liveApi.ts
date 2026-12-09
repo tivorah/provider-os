@@ -631,6 +631,16 @@ export const workerLinksApi = {
   accept: (input: { code: string } & WorkerLinkChoice) => post<{ employeeId: string; name: string; created: boolean; joined: boolean; reactivated: boolean; emailed: boolean }>("/v1/workers/link-code/accept", input),
 };
 
+export interface MergeBusiness { id: string; name: string; outcome: "moves" | "both"; role: string; switchedOff: boolean }
+export interface MergePreview { other: { name: string; email: string }; businesses: MergeBusiness[]; records: number; blocks: Array<{ code: string; message: string }>; confirmBy: string }
+/** Combining two sign-ins: the other one's email and password, then a code sent to it, then a look at what moves. */
+export const signInMergeApi = {
+  start: (input: { email: string; password: string }) => post<{ id: string; email: string; expiresAt: string; resendAfter: number }>("/v1/me/merge", input),
+  resend: (id: string) => post<{ expiresAt: string; resendAfter: number; sendsLeft: number }>(`/v1/me/merge/${encodeURIComponent(id)}/resend`),
+  verify: (id: string, code: string) => post<MergePreview>(`/v1/me/merge/${encodeURIComponent(id)}/verify`, { code }),
+  confirm: (id: string) => post<{ otherEmail: string; businesses: MergeBusiness[]; records: number }>(`/v1/me/merge/${encodeURIComponent(id)}/confirm`, {}),
+};
+
 export type TimesheetState = "waiting" | "approved" | "in_pay_run" | "paid";
 export interface MyClaim { id: string; kind: ClaimKind; quantity: number; amount: number; category?: ExpenseCategory; note: string; status: ClaimStatus; reason?: string; hasReceipt: boolean; needsReceipt: boolean; paid: boolean; autoApproved: boolean }
 export interface MyTimesheetRow { shiftId: string; date: string; participant: string; location: string; rosteredStart: string; rosteredEnd: string; clockedIn?: string; clockedOut?: string; hours: number; state: TimesheetState; paymentDate?: string; claims: MyClaim[] }

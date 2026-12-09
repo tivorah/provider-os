@@ -41,3 +41,16 @@ test("worker link codes: the business hears who joined and who left, and a worke
   const worker = buildNotifications({ role: "support_worker", shifts: [], addedMe: { organisation: "Sunrise Care", at: "2026-12-09T08:00:00Z" } }, now);
   assert.equal(worker.find((item) => item.id.startsWith("added-me:"))?.title, "You were added to Sunrise Care");
 });
+
+test("combining sign-ins: the code email goes to the sign-in being closed and says which one stays", async () => {
+  const { mergeCodeEmail, mergeDoneEmail } = await import("../email/messages.js");
+  const code = mergeCodeEmail({ to: "mia.old@example.com", firstName: "Mia", code: "248266", keepEmail: "mia@example.com", minutes: 10 });
+  assert.deepEqual(code.to, ["mia.old@example.com"]);
+  assert.equal(code.heading, "248 266");
+  assert.ok(code.paragraphs.join(" ").includes("you sign in with mia@example.com only"));
+  assert.ok(code.footnote?.includes("change your password"), "a request they did not make is a warning");
+  const done = mergeDoneEmail({ to: ["mia@example.com", "mia.old@example.com"], keepEmail: "mia@example.com", otherEmail: "mia.old@example.com", businesses: ["Harbour Care"] });
+  assert.equal(done.to.length, 2, "both addresses hear about it");
+  assert.ok(done.paragraphs[0]!.includes("The password for mia.old@example.com no longer works"));
+  assert.ok(done.paragraphs[1]!.includes("Harbour Care"));
+});

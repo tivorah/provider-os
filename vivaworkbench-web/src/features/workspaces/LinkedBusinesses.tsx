@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Globe, KeyRound, Link2, LogOut, MailCheck, MailWarning, Plus, X } from "lucide-react";
+import { Check, Combine, Copy, Globe, KeyRound, Link2, LogOut, MailCheck, MailWarning, Plus, X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Skeleton } from "../../components/Skeleton";
 import { can } from "../../config/product";
 import { accessCodeApi, ApiError, liveApi, linkCodesApi, type IssuedLinkCode, type LinkCode, type LinkCodeDays } from "../../liveApi";
 import type { Principal, Role } from "../../types";
 import { Modal } from "../access/live/shared";
+import { CombineSignIns } from "./CombineSignIns";
 import { LeaveBusiness, WorkerLinkCode } from "./WorkerLink";
 
 const notify = (text: string) => window.dispatchEvent(new CustomEvent("provider-notice", { detail: text }));
@@ -149,6 +150,7 @@ export function LinkedBusinesses({ principal, Card }: { principal: Principal; Ca
   const [giving, setGiving] = useState(false);
   const [allCodes, setAllCodes] = useState(false);
   const [leaving, setLeaving] = useState<{ id: string; name: string } | null>(null);
+  const [combining, setCombining] = useState(false);
   const enter = (next: Principal, message: string) => { void queryClient.cancelQueries(); queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "me" }); queryClient.setQueryData(["me"], next); notify(message); };
   const change = useMutation({ mutationFn: liveApi.switchWorkspace, onSuccess: (next) => enter(next, `You are now in ${next.organisation.name}.`) });
   const redeem = useMutation({
@@ -192,6 +194,11 @@ export function LinkedBusinesses({ principal, Card }: { principal: Principal; Ca
           {fault && <p role="alert" className="m-0 text-[12.5px] font-medium text-danger">{fault}</p>}
         </Section>
 
+        <Section title="Combine sign-ins" hint="Ended up with two sign-ins, such as a different email for each business? Fold the other one into this one."
+          action={<button type="button" className="secondary-button min-h-9!" onClick={() => setCombining(true)}><Combine size={15} />Combine sign-ins</button>}>
+          {null}
+        </Section>
+
         {codes.isSuccess && (
           <Section title={`Access to ${principal.organisation.name}`} hint={recent.length ? "Codes made in the last 30 days. Each works once, for the email it was made for." : "Link this business to someone else's sign-in, such as the owner of your other business."}
             action={manage && !recent.length ? <button type="button" className="secondary-button min-h-9!" onClick={() => setGiving(true)}><KeyRound size={15} />Make a link code</button> : undefined}>
@@ -210,6 +217,7 @@ export function LinkedBusinesses({ principal, Card }: { principal: Principal; Ca
       </div>
       {leaving && <LeaveBusiness business={leaving} current={leaving.id === principal.organisation.id} onClose={() => setLeaving(null)}
         onLeft={(next) => { if (next) enter(next, `You left ${leaving.name}. You are now in ${next.organisation.name}.`); else { notify(`You left ${leaving.name}.`); void queryClient.invalidateQueries({ queryKey: ["workspaces"] }); } }} />}
+      {combining && <CombineSignIns principal={principal} onClose={() => setCombining(false)} />}
       {giving && <GiveAccess principal={principal} emailReady={codes.data?.meta.emailReady ?? false} onClose={() => setGiving(false)} />}
     </Card>
   );
