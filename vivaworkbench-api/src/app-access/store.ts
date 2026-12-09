@@ -16,6 +16,7 @@
 import { createHmac, randomInt } from "node:crypto";
 import type postgres from "postgres";
 import { createDatabaseClient } from "../db/connection.js";
+import { workerLinkMethods } from "./worker-links.js";
 
 export const ACCESS_CODE_DAYS = 7;
 /** How long a link code can last, in days. Null: until it is used or cancelled. */
@@ -30,8 +31,10 @@ const LENGTH = 10;
 export const normaliseCode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 export const formatCode = (value: string) => { const code = normaliseCode(value); return `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`; };
 export const looksLikeCode = (value: string) => new RegExp(`^[${ALPHABET}]{${LENGTH}}$`).test(normaliseCode(value));
-const hashCode = (code: string) => createHmac("sha256", process.env.AUTH_SECRET || "provider-ai-access-codes").update(`access-code:${normaliseCode(code)}`).digest("hex");
-const newCode = () => Array.from({ length: LENGTH }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
+/** HMAC of a code within a namespace, so a code of one kind never matches another kind. */
+export const hashWith = (namespace: string, code: string) => createHmac("sha256", process.env.AUTH_SECRET || "provider-ai-access-codes").update(`${namespace}:${normaliseCode(code)}`).digest("hex");
+const hashCode = (code: string) => hashWith("access-code", code);
+export const newCode = () => Array.from({ length: LENGTH }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 /** "ava.williams@gmail.com" → "a•••s@gmail.com": enough to recognise, not enough to harvest. */
 export const maskEmail = (email: string) => { const [name = "", domain = ""] = email.split("@"); return `${name.slice(0, 1)}${"•".repeat(Math.min(5, Math.max(1, name.length - 2)))}${name.length > 1 ? name.slice(-1) : ""}@${domain}`; };
 
@@ -66,6 +69,7 @@ export function createAppAccessStore(databaseUrl: string) {
   };
 
   return {
+    ...workerLinkMethods(sql),
     close: () => sql.end({ timeout: 2 }),
     async ready() { try { await sql`select 1 from worker_access_codes limit 1`; return true; } catch (error) { if (missing(error)) return false; throw error; } },
 

@@ -9,6 +9,8 @@ import { budgetsFor } from "../budgets/shared.js";
 import { attentionOf, type BudgetAttention } from "../budgets/store.js";
 import { documentsFor } from "../documents/shared.js";
 import type { DocumentAttention } from "../documents/store.js";
+import { appAccessFor } from "../app-access/shared.js";
+import type { TeamLinkChanges } from "../app-access/worker-links.js";
 import { leadsFor } from "../leads/shared.js";
 import { incidentsFor } from "../incidents/shared.js";
 import { rosterFor } from "../roster/shared.js";
@@ -46,7 +48,7 @@ export interface LeadFact { drafts: number; draftsAt?: string; fresh: number; fr
 /** This month's AI credits, for people who can see them: the share used and whether any bought credits remain. */
 export interface AiCreditFact { month: string; percent: number; usedUp: boolean; usingTopUps: boolean; hardStop: boolean; resetsAt: string; resetsOn: string }
 export interface AvailabilityFact { shiftId: string; workerName: string; startsAt: string; reason: string }
-export interface NotificationFacts { role: Role; permissions?: PermissionMap; shifts: Shift[]; workforce?: WorkforceSummary; finance?: FinanceSummary; notesAwaitingReview?: NoteQueueFact; notesReturnedToMe?: NoteQueueFact; offers?: OfferFact[]; bots?: BotFact[]; incidents?: IncidentFact; availability?: AvailabilityFact[]; homes?: HomeFact; budgets?: BudgetAttention; documents?: DocumentAttention; leads?: LeadFact; aiCredits?: AiCreditFact; planner?: PlannerFact; }
+export interface NotificationFacts { role: Role; permissions?: PermissionMap; shifts: Shift[]; workforce?: WorkforceSummary; finance?: FinanceSummary; notesAwaitingReview?: NoteQueueFact; notesReturnedToMe?: NoteQueueFact; offers?: OfferFact[]; bots?: BotFact[]; incidents?: IncidentFact; availability?: AvailabilityFact[]; homes?: HomeFact; budgets?: BudgetAttention; documents?: DocumentAttention; teamLinks?: TeamLinkChanges; addedMe?: { organisation: string; at: string }; leads?: LeadFact; aiCredits?: AiCreditFact; planner?: PlannerFact; }
 
 /**
  * Derives notifications from facts the caller's role may see. Pure: no I/O, so the
@@ -208,6 +210,23 @@ export function buildNotifications(facts: NotificationFacts, now = new Date()): 
     items.push({ id: `onboarding:${onboarding}:${newest.id}`, kind: "workforce", severity: "info", title: `${plural(onboarding, "team member")} still onboarding`, detail: onboarding > 2 ? `${shown} and ${onboarding - 2} more` : shown, page: "people", at: newest.createdAt });
   }
 
+  // People who joined with their own link code, or left from their sign-in, in the last 7 days.
+  const links = facts.teamLinks;
+  if (links?.joined[0]) {
+    const first = links.joined[0];
+    items.push({ id: `team-joined:${links.joined.map((item) => item.id.slice(0, 8)).join(",").slice(0, 120)}`, kind: "workforce", severity: "info",
+      title: links.joined.length === 1 ? `${first.name} joined with their link code` : `${links.joined.length} people joined with their link codes`,
+      detail: links.joined.length === 1 ? "Their sign-in now opens your business. Check their record and offer them shifts" : `${names(links.joined.map((item) => item.name))}. Check their records and offer them shifts`, page: "people", at: first.at });
+  }
+  if (links?.left[0]) {
+    const first = links.left[0];
+    const upcoming = links.left.reduce((sum, item) => sum + item.upcoming, 0);
+    items.push({ id: `team-left:${links.left.map((item) => item.id.slice(0, 8)).join(",").slice(0, 120)}`, kind: "workforce", severity: upcoming ? "warning" : "info",
+      title: links.left.length === 1 ? `${first.name} left your business` : `${links.left.length} people left your business`,
+      detail: upcoming ? `${plural(upcoming, "upcoming shift")} still ${upcoming === 1 ? "has" : "have"} them on it. Give ${upcoming === 1 ? "it" : "them"} to someone else` : "Their records are kept. They had no upcoming shifts", page: upcoming ? "roster" : "people", at: first.at });
+  }
+  if (facts.addedMe) items.push({ id: `added-me:${facts.addedMe.at}`, kind: "workforce", severity: "info", title: `You were added to ${facts.addedMe.organisation}`, detail: "Your shifts here open with the sign-in you already have. Switch businesses from the menu at the top", page: "dashboard", at: facts.addedMe.at });
+
   const credits = facts.aiCredits;
   if (credits && credits.percent >= 75) {
     const level = credits.percent >= 100 ? 100 : credits.percent >= 90 ? 90 : 75;
@@ -297,6 +316,15 @@ export const notificationRoutes: FastifyPluginAsync = async (app) => {
       if (!documentStore) return undefined;
       try { return (await documentStore.ready()) ? await documentStore.attention(organisationId, principal.id, can(principal, "compliance", "manage")) : undefined; } catch { return undefined; }
     };
+    const accessStore = appAccessFor(app);
+    const teamLinkAlerts = async (): Promise<TeamLinkChanges | undefined> => {
+      if (!accessStore || !(can(principal, "workforce", "manage") || can(principal, "access", "manage"))) return undefined;
+      try { return await accessStore.teamLinkChanges(organisationId); } catch { return undefined; }
+    };
+    const addedMeAlert = async () => {
+      if (!accessStore) return undefined;
+      try { const at = await accessStore.addedMe(organisationId, principal.id); return at ? { organisation: principal.organisation.name, at } : undefined; } catch { return undefined; }
+    };
     const leadEngine = leadsFor(app);
     const leadAlerts = async (): Promise<LeadFact | undefined> => {
       if (!leadEngine || !can(principal, "leads", "manage")) return undefined;
@@ -319,17 +347,17 @@ export const notificationRoutes: FastifyPluginAsync = async (app) => {
         return { ...fact, appointments: fact.appointments.filter((item) => dayKey.format(new Date(item.startsAt)) === today) };
       } catch (error) { if (isMissingRelation(error)) return undefined; throw error; }
     };
-    const [shifts, workforce, finance, readKeys, notesAwaitingReview, notesReturnedToMe, offers, bots, incidents, availability, homes, budgets, documents, leads, aiCredits, planner] = await Promise.all([
+    const [shifts, workforce, finance, readKeys, notesAwaitingReview, notesReturnedToMe, offers, bots, incidents, availability, homes, budgets, documents, teamLinks, addedMe, leads, aiCredits, planner] = await Promise.all([
       can(principal, "roster", "read") ? app.repository.listShifts(organisationId, { from: new Date(now.getTime() - 2 * DAY_MS), to: new Date(now.getTime() + (worker ? 1 : 14) * DAY_MS), workerEmail: worker ? principal.email : undefined }) : Promise.resolve([] as Shift[]),
       can(principal, "workforce", "read") ? app.repository.getWorkforceSummary(organisationId) : Promise.resolve(undefined),
       can(principal, "finance", "read") ? app.repository.getFinanceSummary(organisationId) : Promise.resolve(undefined),
       app.repository.getNotificationReads(organisationId, principal.id),
       can(principal, "shift_notes", "review") ? noteQueue({ status: "submitted" }) : Promise.resolve(undefined),
       can(principal, "roster", "perform") ? noteQueue({ status: "returned", authorUserId: principal.id }) : Promise.resolve(undefined),
-      myOffers(), botAlerts(), incidentAlerts(), availabilityAlerts(), homeAlerts(), budgetAlerts(), documentAlerts(), leadAlerts(), creditAlerts(), plannerAlerts(),
+      myOffers(), botAlerts(), incidentAlerts(), availabilityAlerts(), homeAlerts(), budgetAlerts(), documentAlerts(), teamLinkAlerts(), addedMeAlert(), leadAlerts(), creditAlerts(), plannerAlerts(),
     ]);
     const read = new Set(readKeys);
-    const items: AppNotification[] = buildNotifications({ role: principal.role, permissions: principal.permissions, shifts, workforce, finance, notesAwaitingReview, notesReturnedToMe, offers, bots, incidents, availability, homes, budgets, documents, leads, aiCredits, planner }, now).map((item) => ({ ...item, read: read.has(item.id) }));
+    const items: AppNotification[] = buildNotifications({ role: principal.role, permissions: principal.permissions, shifts, workforce, finance, notesAwaitingReview, notesReturnedToMe, offers, bots, incidents, availability, homes, budgets, documents, teamLinks, addedMe, leads, aiCredits, planner }, now).map((item) => ({ ...item, read: read.has(item.id) }));
     return { data: { items, unread: items.filter((item) => !item.read).length } };
   });
 

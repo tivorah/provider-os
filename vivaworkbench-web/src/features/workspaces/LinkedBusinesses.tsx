@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Globe, KeyRound, Link2, MailCheck, MailWarning, Plus, X } from "lucide-react";
+import { Check, Copy, Globe, KeyRound, Link2, LogOut, MailCheck, MailWarning, Plus, X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Skeleton } from "../../components/Skeleton";
 import { can } from "../../config/product";
 import { accessCodeApi, ApiError, liveApi, linkCodesApi, type IssuedLinkCode, type LinkCode, type LinkCodeDays } from "../../liveApi";
 import type { Principal, Role } from "../../types";
 import { Modal } from "../access/live/shared";
+import { LeaveBusiness, WorkerLinkCode } from "./WorkerLink";
 
 const notify = (text: string) => window.dispatchEvent(new CustomEvent("provider-notice", { detail: text }));
 const problemText = (cause: unknown, fallback: string) => (cause instanceof ApiError ? (cause.status === 429 ? "Too many tries. Wait a minute and try again." : cause.message) : fallback);
@@ -147,6 +148,7 @@ export function LinkedBusinesses({ principal, Card }: { principal: Principal; Ca
   const [fault, setFault] = useState("");
   const [giving, setGiving] = useState(false);
   const [allCodes, setAllCodes] = useState(false);
+  const [leaving, setLeaving] = useState<{ id: string; name: string } | null>(null);
   const enter = (next: Principal, message: string) => { void queryClient.cancelQueries(); queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "me" }); queryClient.setQueryData(["me"], next); notify(message); };
   const change = useMutation({ mutationFn: liveApi.switchWorkspace, onSuccess: (next) => enter(next, `You are now in ${next.organisation.name}.`) });
   const redeem = useMutation({
@@ -169,10 +171,17 @@ export function LinkedBusinesses({ principal, Card }: { principal: Principal; Ca
               <li key={business.id} className={`grid items-center gap-3 rounded-xl border p-3 sm:grid-cols-[auto_1fr_auto] ${current ? "border-[#dfe4e1] bg-[#f4f6f5]" : "border-line bg-white"}`}>
                 <span className="grid size-10 place-items-center rounded-lg bg-pine-900 text-[12px] font-semibold text-[#fff]">{initials(business.name)}</span>
                 <div className="min-w-0 leading-5"><strong className="block truncate text-[14px] font-semibold text-ink">{business.name}</strong><span className="block truncate text-[12.5px] text-muted">{business.roleName ?? business.role.replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase())}{business.contactEmail ? ` · ${business.contactEmail}` : ""}</span></div>
-                {current ? <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink"><Check size={14} />You are here</span> : <button className="secondary-button min-h-9!" disabled={change.isPending} onClick={() => change.mutate(business.id)}>{change.isPending && change.variables === business.id ? "Opening…" : "Open"}</button>}
+                <div className="flex flex-wrap items-center gap-2">
+                  {current ? <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink"><Check size={14} />You are here</span> : <button className="secondary-button min-h-9!" disabled={change.isPending} onClick={() => change.mutate(business.id)}>{change.isPending && change.variables === business.id ? "Opening…" : "Open"}</button>}
+                  {businesses.length > 1 && <button type="button" className="secondary-button min-h-9! px-2.5! text-[12.5px]! text-muted" title={`Leave ${business.name}`} onClick={() => setLeaving({ id: business.id, name: business.name })}><LogOut size={14} />Leave</button>}
+                </div>
               </li>
             ); })}</ul>
           )}
+        </Section>
+
+        <Section title="Your link code" hint="Work for another business that uses VivaWorkbench? Give them your code and they add you, so one sign-in opens both.">
+          <WorkerLinkCode />
         </Section>
 
         <Section title="Add a business with a code" hint="Got a code from another business? It is added to your sign-in and opened.">
@@ -199,6 +208,8 @@ export function LinkedBusinesses({ principal, Card }: { principal: Principal; Ca
           </Section>
         )}
       </div>
+      {leaving && <LeaveBusiness business={leaving} current={leaving.id === principal.organisation.id} onClose={() => setLeaving(null)}
+        onLeft={(next) => { if (next) enter(next, `You left ${leaving.name}. You are now in ${next.organisation.name}.`); else { notify(`You left ${leaving.name}.`); void queryClient.invalidateQueries({ queryKey: ["workspaces"] }); } }} />}
       {giving && <GiveAccess principal={principal} emailReady={codes.data?.meta.emailReady ?? false} onClose={() => setGiving(false)} />}
     </Card>
   );

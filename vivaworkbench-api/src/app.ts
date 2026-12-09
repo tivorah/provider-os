@@ -16,6 +16,7 @@ import { integrationRoutes } from "./routes/integrations.js";
 import { trashRoutes } from "./routes/trash.js";
 import { incidentRoutes } from "./routes/incidents.js";
 import { appAccessRoutes } from "./routes/app-access.js";
+import { workerLinkRoutes } from "./routes/worker-links.js";
 import { myWorkRoutes } from "./routes/my-work.js";
 import { shiftClaimRoutes } from "./routes/shift-claims.js";
 import { candidateEmailRoutes } from "./routes/candidate-emails.js";
@@ -105,6 +106,7 @@ export function buildApp(options: BuildOptions = {}) {
     api.register(peopleRemovalRoutes);
     api.register(incidentRoutes);
     api.register(appAccessRoutes);
+    api.register(workerLinkRoutes);
     api.register(myWorkRoutes);
     api.register(shiftClaimRoutes);
     api.register(candidateEmailRoutes);

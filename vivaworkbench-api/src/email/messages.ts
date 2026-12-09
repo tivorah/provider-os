@@ -205,3 +205,34 @@ export function documentsToReadEmail(input: { to: string; firstName: string; org
     footnote: "Questions about a policy? Ask your manager or the person who owns it.",
   };
 }
+
+/** A business added a worker with the link code they gave it (Workforce → Add a worker by code). */
+export function workerAddedEmail(input: { to: string; firstName: string; organisation: string; by: string; replyTo?: string }): EmailMessage {
+  return {
+    to: [input.to], organisation: input.organisation, replyTo: input.replyTo,
+    subject: `${input.organisation} is now linked to your VivaWorkbench sign-in`,
+    eyebrow: "Linked business", heading: `${input.firstName}, you can now open ${input.organisation}`,
+    paragraphs: [
+      `${input.by} at ${input.organisation} used your link code and added you as a support worker. Your shifts, notes and pay for ${input.organisation} now open with the sign-in you already have.`,
+      "Switch between your businesses from the menu at the top of the sidebar, or in the shift app. Each business only sees its own records.",
+    ],
+    button: { label: "Open VivaWorkbench", url: webUrl("/#/dashboard") },
+    footnote: `Didn't give ${input.organisation} your code? Leave it from Settings → Linked businesses and let us know.`,
+  };
+}
+
+/** A worker left the business from their own sign-in. To the owners, so the roster is not left with gaps. */
+export function workerLeftEmail(input: { to: string[]; organisation: string; name: string; upcoming: number; withdrawn: number }): EmailMessage {
+  const shifts = input.upcoming === 1 ? "1 upcoming shift" : `${input.upcoming} upcoming shifts`;
+  return {
+    to: input.to, organisation: input.organisation,
+    subject: `${input.name} left ${input.organisation} on VivaWorkbench`,
+    eyebrow: "Workforce", heading: `${input.name} has left your business`,
+    paragraphs: [
+      `${input.name} removed ${input.organisation} from their sign-in, so they can no longer see its shifts. Their Workforce record, past shifts, notes and pay are kept.`,
+      input.upcoming ? `They still have ${shifts} on the roster. Give ${input.upcoming === 1 ? "it" : "them"} to someone else.` : "They had no upcoming shifts.",
+      ...(input.withdrawn ? [`${input.withdrawn === 1 ? "A shift offer" : `${input.withdrawn} shift offers`} waiting on them ${input.withdrawn === 1 ? "was" : "were"} withdrawn.`] : []),
+    ],
+    button: { label: input.upcoming ? "Open the roster" : "Open Workforce", url: webUrl(input.upcoming ? "/#/roster" : "/#/people") },
+  };
+}

@@ -613,6 +613,23 @@ export const accessCodeApi = {
   signIn: (input: { code: string; email: string; password: string }) => post<Principal>("/v1/auth/access-code/sign-in", input),
   redeem: (code: string) => post<Principal & { alreadyMember?: boolean }>("/v1/auth/access-code/redeem", { code }),
 };
+/** Worker link codes: a worker makes a code from their own sign-in; another business enters it and confirms who they are. */
+export interface WorkerLinkPreview {
+  firstName: string; lastName: string; /** Masked: a•••s@gmail.com */ email: string; expiresAt: string;
+  membership: "active" | "suspended" | "none";
+  tiedRecord?: { id: string; name: string };
+  suggestions: Array<{ id: string; name: string; email: string; jobTitle: string; status: string; reason: "email" | "name" }>;
+  atLimit: boolean;
+}
+export type WorkerLinkChoice = { employeeId: string } | { newWorker: { jobTitle: string; employmentType: string; status: "active" | "onboarding" } };
+export const workerLinksApi = {
+  mine: () => request<{ data: { waiting?: { createdAt: string; expiresAt: string }; days: number } }>("/v1/me/link-code").then((result) => result.data),
+  make: () => post<{ code: string; createdAt: string; expiresAt: string }>("/v1/me/link-code"),
+  cancel: () => request<{ data: { cancelled: boolean } }>("/v1/me/link-code", { method: "DELETE" }).then((result) => result.data),
+  leave: (organisationId: string) => post<{ left: string; upcoming: number; next?: Principal }>(`/v1/me/businesses/${encodeURIComponent(organisationId)}/leave`),
+  check: (code: string) => post<WorkerLinkPreview>("/v1/workers/link-code/check", { code }),
+  accept: (input: { code: string } & WorkerLinkChoice) => post<{ employeeId: string; name: string; created: boolean; joined: boolean; reactivated: boolean; emailed: boolean }>("/v1/workers/link-code/accept", input),
+};
 
 export type TimesheetState = "waiting" | "approved" | "in_pay_run" | "paid";
 export interface MyClaim { id: string; kind: ClaimKind; quantity: number; amount: number; category?: ExpenseCategory; note: string; status: ClaimStatus; reason?: string; hasReceipt: boolean; needsReceipt: boolean; paid: boolean; autoApproved: boolean }
