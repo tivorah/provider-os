@@ -583,7 +583,7 @@ export interface AppAccessStatus {
   canManage: boolean; emailReady: boolean; codeDays: number;
 }
 export interface IssuedAccessCode { code: string; expiresAt: string; emailed: "sent" | "failed" | "not_set_up" | "skipped"; sentTo?: string }
-export interface AccessCodePreview { organisationName: string; firstName: string; lastName: string; email: string; accountExists: boolean; expiresAt: string }
+export interface AccessCodePreview { /** worker: from Workforce, opens the shift app. member: a link code from Settings, with a role. */ kind?: "worker" | "member"; roleName?: string; organisationName: string; firstName: string; lastName: string; email: string; accountExists: boolean; expiresAt: string }
 const post = <T,>(url: string, body?: unknown) => request<{ data: T }>(url, { method: "POST", ...(body === undefined ? {} : { body: JSON.stringify(body) }) }).then((result) => result.data);
 /** Business side: give a team member the shift app, see whether they use it, and switch it off or on. */
 export const appAccessApi = {
@@ -592,6 +592,15 @@ export const appAccessApi = {
   issue: (employeeId: string, sendEmail = true) => post<IssuedAccessCode>(`/v1/employees/${encodeURIComponent(employeeId)}/app-access`, { sendEmail }),
   cancelCode: (employeeId: string) => request<{ data: { cancelled: number } }>(`/v1/employees/${encodeURIComponent(employeeId)}/app-access/code`, { method: "DELETE" }).then((result) => result.data),
   switchAccess: (employeeId: string, on: boolean) => post<AppAccessStatus>(`/v1/employees/${encodeURIComponent(employeeId)}/app-access/${on ? "on" : "off"}`),
+};
+/** Link codes (Settings → Linked businesses): add this business to the sign-in of someone who already uses VivaWorkbench. */
+export interface LinkCode { id: string; email: string; role: string; roleName: string; note?: string; createdAt: string; expiresAt: string; madeBy?: string; usedBy?: string; usedAt?: string; state: "waiting" | "used" | "cancelled" | "expired" }
+export interface IssuedLinkCode { id: string; code: string; expiresAt: string; email: string; roleName: string; emailed: "sent" | "failed" | "not_set_up" | "skipped"; sentTo?: string }
+export type LinkCodeInput = ({ role: Role } | { customRoleId: string }) & { email: string; note?: string; sendEmail: boolean };
+export const linkCodesApi = {
+  list: () => request<{ data: LinkCode[]; meta: { codeDays: number; emailReady: boolean } }>("/v1/access/link-codes"),
+  create: (input: LinkCodeInput) => post<IssuedLinkCode>("/v1/access/link-codes", input),
+  cancel: (id: string) => request<void>(`/v1/access/link-codes/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };
 /** Worker side: use an access code to set up a sign-in, or add a business to the one they have. */
 export const accessCodeApi = {
