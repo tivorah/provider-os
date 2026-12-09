@@ -4,7 +4,7 @@ import { z } from "zod";
 import { builtInRoleLabels, builtInRolePermissions, effectivePermissions, missingPermissions, normalisePermissions, requirePermission, unknownPermissions } from "../auth/permissions.js";
 import { permissionCatalogue, roles } from "../domain.js";
 import { appAccessFor } from "../app-access/shared.js";
-import { ACCESS_CODE_DAYS } from "../app-access/store.js";
+import { ACCESS_CODE_DAYS, LINK_CODE_LIFETIMES } from "../app-access/store.js";
 import { businessLinkEmail } from "../email/messages.js";
 import { emailConfigured, sendEmail } from "../email/send.js";
 import type { OrganisationMember, PermissionMap, Resource, Role, SessionPrincipal } from "../domain.js";
@@ -48,9 +48,11 @@ const inviteSchema = z.union([
   z.object({ email: z.string().trim().toLowerCase().email().max(254), customRoleId: z.uuid() }).strict(),
 ]);
 /** A link code: who it is for, the role they get, and a note for the list ("Our Penrith office"). */
+/** 7, 30 or 90 days, a year, or null: until it is used or cancelled. */
+const lifetime = z.union([z.literal(7), z.literal(30), z.literal(90), z.literal(365), z.null()]).default(7);
 const linkCodeSchema = z.union([
-  z.object({ email: z.string().trim().toLowerCase().email().max(254), role: z.enum(roles).refine((role) => role !== "support_worker", "Give support workers the shift app from Workforce instead"), note: z.string().trim().max(120).optional(), sendEmail: z.boolean().default(true) }).strict(),
-  z.object({ email: z.string().trim().toLowerCase().email().max(254), customRoleId: z.uuid(), note: z.string().trim().max(120).optional(), sendEmail: z.boolean().default(true) }).strict(),
+  z.object({ email: z.string().trim().toLowerCase().email().max(254), role: z.enum(roles).refine((role) => role !== "support_worker", "Give support workers the shift app from Workforce instead"), note: z.string().trim().max(120).optional(), sendEmail: z.boolean().default(true), days: lifetime }).strict(),
+  z.object({ email: z.string().trim().toLowerCase().email().max(254), customRoleId: z.uuid(), note: z.string().trim().max(120).optional(), sendEmail: z.boolean().default(true), days: lifetime }).strict(),
 ]);
 const userParams = z.object({ userId: z.uuid() });
 const idParams = z.object({ id: z.uuid() });
@@ -243,7 +245,7 @@ export const accessRoutes: FastifyPluginAsync = async (app) => {
 
   app.get("/access/link-codes", { preHandler: canRead }, async (request, reply) => {
     const blocked = await linksUnavailable(reply); if (blocked) return blocked;
-    return { data: await links!.memberCodes(request.principal!.organisation.id), meta: { codeDays: ACCESS_CODE_DAYS, emailReady: emailConfigured() } };
+    return { data: await links!.memberCodes(request.principal!.organisation.id), meta: { codeDays: ACCESS_CODE_DAYS, lifetimes: LINK_CODE_LIFETIMES, emailReady: emailConfigured() } };
   });
 
   /**
@@ -271,14 +273,14 @@ export const accessRoutes: FastifyPluginAsync = async (app) => {
     if (missing.length) return forbidden(reply, "PERMISSION_ESCALATION", `You can't grant permissions you don't hold: ${missing.join(", ")}`);
     if (parsed.data.email === actor.email.toLowerCase()) return reply.code(409).send({ error: { code: "OWN_EMAIL", message: "That is your own sign-in, which is already in this business. To link another business to you, make the code in that business and enter it here." } });
     if (await links!.isMember(organisationId, parsed.data.email) === "active") return reply.code(409).send({ error: { code: "ALREADY_MEMBER", message: "This email is already in this business. Change their role in Team & access." } });
-    const issued = await links!.issueMember(organisationId, { email: parsed.data.email, role, customRoleId, note: parsed.data.note || null }, actor.id);
+    const issued = await links!.issueMember(organisationId, { email: parsed.data.email, role, customRoleId, note: parsed.data.note || null, days: parsed.data.days }, actor.id);
     let emailed: "sent" | "failed" | "not_set_up" | "skipped" = "skipped";
     if (parsed.data.sendEmail) {
       const { timeZone, contactEmail } = await links!.organisation(organisationId);
       const outcome = await sendEmail(businessLinkEmail({ to: parsed.data.email, organisation: actor.organisation.name, from: `${actor.firstName} ${actor.lastName}`.trim() || actor.email, roleName, code: issued.code, expiresAt: issued.expiresAt, timeZone, replyTo: contactEmail }), app.log);
       emailed = outcome.status === "sent" ? "sent" : outcome.status === "not_set_up" ? "not_set_up" : "failed";
     }
-    await audit(request, "business_link.code_created", "access_code", issued.id, { email: parsed.data.email, role: roleName, emailed });
+    await audit(request, "business_link.code_created", "access_code", issued.id, { email: parsed.data.email, role: roleName, emailed, days: parsed.data.days ?? "until used" });
     return reply.code(201).send({ data: { id: issued.id, code: issued.code, expiresAt: issued.expiresAt, email: parsed.data.email, roleName, emailed, sentTo: emailed === "sent" ? parsed.data.email : undefined } });
   });
 

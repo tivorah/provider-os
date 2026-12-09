@@ -18,6 +18,9 @@ import type postgres from "postgres";
 import { createDatabaseClient } from "../db/connection.js";
 
 export const ACCESS_CODE_DAYS = 7;
+/** How long a link code can last, in days. Null: until it is used or cancelled. */
+export const LINK_CODE_LIFETIMES = [7, 30, 90, 365, null] as const;
+export type LinkCodeLifetime = (typeof LINK_CODE_LIFETIMES)[number];
 /** How many businesses one person can work shifts for under a single sign-in. */
 export const WORKER_BUSINESS_LIMIT = 4;
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -44,16 +47,16 @@ export interface AppAccess {
 }
 
 export type CodeKind = "worker" | "member";
-export interface CodeLookup { codeId: string; kind: CodeKind; organisationId: string; organisationName: string; employeeId?: string; firstName: string; lastName: string; email: string; expiresAt: string; accountExists: boolean; roleName: string }
+export interface CodeLookup { codeId: string; kind: CodeKind; organisationId: string; organisationName: string; employeeId?: string; firstName: string; lastName: string; email: string; /** Absent when the code lasts until it is used. */ expiresAt?: string; accountExists: boolean; roleName: string }
 export interface Redeemed { kind: CodeKind; organisationId: string; codeId: string; employeeId?: string; joined: boolean; reactivated: boolean; relinked: boolean; roleChanged: boolean }
-export interface MemberCode { id: string; email: string; role: string; roleName: string; note?: string; createdAt: string; expiresAt: string; madeBy?: string; usedBy?: string; usedAt?: string; state: "waiting" | "used" | "cancelled" | "expired" }
+export interface MemberCode { id: string; email: string; role: string; roleName: string; note?: string; createdAt: string; /** Absent when the code lasts until it is used or cancelled. */ expiresAt?: string; madeBy?: string; usedBy?: string; usedAt?: string; state: "waiting" | "used" | "cancelled" | "expired" }
 const roleLabels: Record<string, string> = { owner: "Owner", administrator: "Administrator", hr_manager: "HR manager", roster_coordinator: "Roster coordinator", compliance_manager: "Compliance manager", finance_officer: "Finance officer", support_worker: "Support worker", auditor: "Auditor" };
 const roleLabel = (role: string) => roleLabels[role] ?? role;
 
 export function createAppAccessStore(databaseUrl: string) {
   const sql = createDatabaseClient(databaseUrl, 3);
   const iso = (value: unknown) => (value ? new Date(value as string | Date).toISOString() : undefined);
-  const usableCode = (db: typeof sql | postgres.TransactionSql<Record<string, never>>) => db`c.used_at is null and c.revoked_at is null and c.expires_at > now()`;
+  const usableCode = (db: typeof sql | postgres.TransactionSql<Record<string, never>>) => db`c.used_at is null and c.revoked_at is null and (c.expires_at is null or c.expires_at > now())`;
 
   /** The member (if any) whose sign-in is this employee's email, in the same business. */
   const accountFor = async (organisationId: string, email: string) => {
@@ -122,7 +125,7 @@ export function createAppAccessStore(databaseUrl: string) {
       const email = (kind === "member" ? row.code_email : row.email) as string;
       const [account] = await sql`select id, first_name, last_name from users where lower(email) = lower(${email}) and is_active`;
       return { codeId: row.id as string, kind, organisationId: row.organisation_id as string, organisationName: row.organisation_name as string, employeeId: (row.employee_id as string) ?? undefined,
-        firstName: (kind === "member" ? account?.first_name : row.first_name) as string ?? "", lastName: (kind === "member" ? account?.last_name : row.last_name) as string ?? "", email, expiresAt: iso(row.expires_at)!, accountExists: Boolean(account),
+        firstName: (kind === "member" ? account?.first_name : row.first_name) as string ?? "", lastName: (kind === "member" ? account?.last_name : row.last_name) as string ?? "", email, expiresAt: iso(row.expires_at), accountExists: Boolean(account),
         roleName: kind === "member" ? ((row.custom_role_name as string) || roleLabel(row.role as string)) : roleLabel("support_worker") };
     },
 
@@ -187,26 +190,26 @@ export function createAppAccessStore(databaseUrl: string) {
           nullif(trim(coalesce(used.first_name, '') || ' ' || coalesce(used.last_name, '')), '') as used_by
         from worker_access_codes c left join organisation_roles r on r.id = c.custom_role_id left join users maker on maker.id = c.created_by left join users used on used.id = c.used_by
         where c.organisation_id = ${organisationId} and c.kind = 'member'
-          and (${usableCode(sql)} or coalesce(c.used_at, c.revoked_at, c.expires_at) > now() - interval '30 days')
+          and (${usableCode(sql)} or coalesce(c.used_at, c.revoked_at, c.expires_at, c.created_at) > now() - interval '30 days')
         order by c.created_at desc limit 50`;
       return rows.map((row) => ({
         id: row.id as string, email: row.email as string, roleName: (row.custom_role_name as string) || roleLabel(row.role as string), role: row.role as string, note: (row.note as string) ?? undefined,
-        createdAt: iso(row.created_at)!, expiresAt: iso(row.expires_at)!, madeBy: (row.made_by as string) ?? undefined, usedBy: (row.used_by as string) ?? undefined, usedAt: iso(row.used_at),
-        state: row.used_at ? "used" : row.revoked_at ? "cancelled" : new Date(row.expires_at as string) <= new Date() ? "expired" : "waiting",
+        createdAt: iso(row.created_at)!, expiresAt: iso(row.expires_at), madeBy: (row.made_by as string) ?? undefined, usedBy: (row.used_by as string) ?? undefined, usedAt: iso(row.used_at),
+        state: row.used_at ? "used" : row.revoked_at ? "cancelled" : row.expires_at && new Date(row.expires_at as string) <= new Date() ? "expired" : "waiting",
       }));
     },
 
     /** A new link code for an email address. An earlier unused code for the same email stops working. The plain code is returned once and never stored. */
-    async issueMember(organisationId: string, input: { email: string; role: string; customRoleId?: string | null; note?: string | null }, actorId: string) {
+    async issueMember(organisationId: string, input: { email: string; role: string; customRoleId?: string | null; note?: string | null; days: LinkCodeLifetime }, actorId: string) {
       return sql.begin(async (tx) => {
         await tx`select id from organisations where id = ${organisationId} for update`;
         await tx`update worker_access_codes c set revoked_at = now() where c.organisation_id = ${organisationId} and c.kind = 'member' and lower(c.email) = lower(${input.email}) and ${usableCode(tx)}`;
         for (let attempt = 0; attempt < 5; attempt += 1) {
           const code = newCode();
           const [row] = await tx`insert into worker_access_codes (organisation_id, kind, email, role, custom_role_id, note, code_hash, expires_at, created_by)
-            values (${organisationId}, 'member', ${input.email.toLowerCase()}, ${input.role}, ${input.customRoleId ?? null}, ${input.note ?? null}, ${hashCode(code)}, now() + ${`${ACCESS_CODE_DAYS} days`}::interval, ${actorId})
+            values (${organisationId}, 'member', ${input.email.toLowerCase()}, ${input.role}, ${input.customRoleId ?? null}, ${input.note ?? null}, ${hashCode(code)}, ${input.days === null ? null : new Date(Date.now() + input.days * 86_400_000)}, ${actorId})
             on conflict (code_hash) do nothing returning id, expires_at`;
-          if (row) return { id: row.id as string, code: formatCode(code), expiresAt: iso(row.expires_at)! };
+          if (row) return { id: row.id as string, code: formatCode(code), expiresAt: iso(row.expires_at) };
         }
         throw new Error("ACCESS_CODE_COLLISION");
       });

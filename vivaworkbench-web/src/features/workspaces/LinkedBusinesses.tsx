@@ -3,14 +3,20 @@ import { Check, Copy, Globe, KeyRound, Link2, MailCheck, MailWarning, Plus, X } 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Skeleton } from "../../components/Skeleton";
 import { can } from "../../config/product";
-import { accessCodeApi, ApiError, liveApi, linkCodesApi, type IssuedLinkCode, type LinkCode } from "../../liveApi";
+import { accessCodeApi, ApiError, liveApi, linkCodesApi, type IssuedLinkCode, type LinkCode, type LinkCodeDays } from "../../liveApi";
 import type { Principal, Role } from "../../types";
 import { Modal } from "../access/live/shared";
 
 const notify = (text: string) => window.dispatchEvent(new CustomEvent("provider-notice", { detail: text }));
 const problemText = (cause: unknown, fallback: string) => (cause instanceof ApiError ? (cause.status === 429 ? "Too many tries. Wait a minute and try again." : cause.message) : fallback);
-const dayOnly = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long" });
-const shortDay = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short" });
+const dayOnlyFormat = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long" });
+const dayWithYear = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const shortDayFormat = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short" });
+const shortWithYear = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric" });
+const thisYear = (date: Date) => date.getFullYear() === new Date().getFullYear();
+/** "9 Dec", or "9 Dec 2027" when it is not this year. */
+const dayOnly = { format: (date: Date) => (thisYear(date) ? dayOnlyFormat : dayWithYear).format(date) };
+const shortDay = { format: (date: Date) => (thisYear(date) ? shortDayFormat : shortWithYear).format(date) };
 const initials = (name: string) => name.split(" ").slice(0, 2).map((word) => word[0]).join("").toUpperCase();
 const shapeCode = (value: string) => { const raw = value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10); return [raw.slice(0, 4), raw.slice(4, 8), raw.slice(8)].filter(Boolean).join("-"); };
 const joinLink = () => `${window.location.origin}${window.location.pathname}#/join`;
@@ -49,7 +55,7 @@ function LinkCodeShown({ issued, organisation }: { issued: IssuedLinkCode; organ
         <span className="text-[12px] font-semibold uppercase tracking-[.08em] text-ink">{issued.roleName} access to {organisation}</span>
         <strong className="select-all font-mono text-[30px] font-bold tracking-[.08em] text-ink">{issued.code}</strong>
         <button type="button" onClick={copy} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#dfe4e1] bg-white px-3 text-[12.5px] font-semibold text-ink transition-colors hover:bg-[#f4f6f5]">{copied ? <><Check className="size-4" />Copied</> : <><Copy className="size-4" />Copy code</>}</button>
-        <span className="text-[12px] text-muted">Works once, only for {issued.email}, until {dayOnly.format(new Date(issued.expiresAt))}</span>
+        <span className="text-[12px] text-muted">Works once, only for {issued.email}, {issued.expiresAt ? `until ${dayOnly.format(new Date(issued.expiresAt))}` : "with no end date"}</span>
       </div>
       <p className={`m-0 flex items-start gap-2 text-[13px] leading-5 ${emailLine.tone}`}><emailLine.icon className="mt-0.5 size-4 shrink-0" />{emailLine.text}</p>
       <div className="grid gap-2 rounded-xl bg-canvas p-3.5 text-[13px] leading-5 text-copy">
@@ -62,7 +68,9 @@ function LinkCodeShown({ issued, organisation }: { issued: IssuedLinkCode; organ
 }
 
 /** Make a link code: who it is for and what they can do here. */
-function GiveAccess({ principal, emailReady, codeDays, onClose }: { principal: Principal; emailReady: boolean; codeDays: number; onClose: () => void }) {
+const lifetimes: Array<{ days: LinkCodeDays; label: string }> = [{ days: 7, label: "7 days" }, { days: 30, label: "30 days" }, { days: 90, label: "90 days" }, { days: 365, label: "1 year" }, { days: null, label: "No end date" }];
+
+function GiveAccess({ principal, emailReady, onClose }: { principal: Principal; emailReady: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();
   const owner = principal.role === "owner" && !principal.customRoleId;
   const admin = !principal.customRoleId && (principal.role === "owner" || principal.role === "administrator");
@@ -70,6 +78,7 @@ function GiveAccess({ principal, emailReady, codeDays, onClose }: { principal: P
   const custom = useQuery({ queryKey: ["access", "roles"], queryFn: liveApi.customRoles, staleTime: 60_000, retry: false });
   const [pick, setPick] = useState<string>(choices.find((choice) => choice.role === "administrator")?.role ?? choices[0]?.role ?? "auditor");
   const [sendEmail, setSendEmail] = useState(true);
+  const [days, setDays] = useState<LinkCodeDays>(7);
   const [issued, setIssued] = useState<IssuedLinkCode | null>(null);
   const [fault, setFault] = useState("");
   const create = useMutation({
@@ -84,7 +93,7 @@ function GiveAccess({ principal, emailReady, codeDays, onClose }: { principal: P
     const note = form.get("note")?.toString().trim() || undefined;
     if (!/^\S+@\S+\.\S+$/.test(email)) { setFault("Enter the email they sign in with."); return; }
     const role: { role: Role } | { customRoleId: string } = pick.startsWith("custom:") ? { customRoleId: pick.slice(7) } : { role: pick as Role };
-    create.mutate({ ...role, email, note, sendEmail });
+    create.mutate({ ...role, email, note, sendEmail, days });
   };
   return (
     <Modal title={issued ? "Link code ready" : `Give someone access to ${principal.organisation.name}`} icon={KeyRound} busy={create.isPending} onClose={onClose} onSubmit={issued ? undefined : submit}
@@ -106,9 +115,18 @@ function GiveAccess({ principal, emailReady, codeDays, onClose }: { principal: P
             </div>
             <span className="text-[12px] text-muted">Support workers get the shift app from their Workforce profile instead.</span>
           </fieldset>
+          <fieldset className="m-0 grid gap-1.5 border-0 p-0">
+            <legend className="mb-1.5 p-0 text-[13px] font-semibold text-ink">Code works for</legend>
+            <div role="radiogroup" aria-label="Code works for" className="flex flex-wrap gap-1.5">
+              {lifetimes.map((option) => { const on = days === option.days; return (
+                <button key={option.label} type="button" role="radio" aria-checked={on} onClick={() => setDays(option.days)} className={`rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-ink hover:border-[#c3ccc7]"}`}>{option.label}</button>
+              ); })}
+            </div>
+            <span className="text-[12px] text-muted">{days === null ? "The code lasts until it is used or you cancel it." : "After that it stops working and you can make a new one."}</span>
+          </fieldset>
           <label className="grid gap-1.5 text-[13px] font-semibold text-ink"><span>Note <span className="font-normal text-muted">(optional)</span></span><input name="note" maxLength={120} placeholder="e.g. Our Penrith office" className="workspace-field" /></label>
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3.5"><input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-brand-600)]" checked={sendEmail} onChange={(event) => setSendEmail(event.target.checked)} /><span className="text-[13.5px] leading-5 text-copy"><strong className="block font-semibold text-ink">Email the code to them</strong>{emailReady ? "With how to use it." : "Email is not set up for your workspace yet; you'll see the code to pass on yourself."}</span></label>
-          <p className="m-0 text-[12.5px] text-muted">The code works once, for {codeDays} days. A new code for the same email replaces the last one.</p>
+          <p className="m-0 text-[12.5px] text-muted">The code works once. A new code for the same email replaces the last one.</p>
           {fault && <p role="alert" className="m-0 rounded-lg border border-danger/20 bg-danger/5 p-3 text-[13px] font-medium text-danger">{fault}</p>}
         </div>
       )}
@@ -171,7 +189,7 @@ export function LinkedBusinesses({ principal, Card }: { principal: Principal; Ca
             {recent.length > 0 && (
               <ul className="m-0 grid list-none gap-1.5 p-0">{(allCodes ? recent : recent.slice(0, 5)).map((item) => { const look = stateLook[item.state]; return (
                 <li key={item.id} className="grid items-center gap-x-3 gap-y-1 rounded-xl border border-line px-3 py-2.5 sm:grid-cols-[1fr_auto_auto]">
-                  <div className="min-w-0 leading-5"><strong className="block truncate text-[13.5px] font-semibold text-ink">{item.email}</strong><span className="block truncate text-[12px] text-muted">{item.roleName}{item.note ? ` · ${item.note}` : ""} · {item.state === "used" && item.usedAt ? `joined ${shortDay.format(new Date(item.usedAt))}` : item.state === "waiting" ? `works until ${shortDay.format(new Date(item.expiresAt))}` : `made ${shortDay.format(new Date(item.createdAt))}`}{item.madeBy ? ` by ${item.madeBy}` : ""}</span></div>
+                  <div className="min-w-0 leading-5"><strong className="block truncate text-[13.5px] font-semibold text-ink">{item.email}</strong><span className="block truncate text-[12px] text-muted">{item.roleName}{item.note ? ` · ${item.note}` : ""} · {item.state === "used" && item.usedAt ? `joined ${shortDay.format(new Date(item.usedAt))}` : item.state === "waiting" ? (item.expiresAt ? `works until ${shortDay.format(new Date(item.expiresAt))}` : "no end date") : `made ${shortDay.format(new Date(item.createdAt))}`}{item.madeBy ? ` · made by ${item.madeBy}` : ""}</span></div>
                   <span className="text-[12px] font-semibold" style={{ color: look.colour }}>{look.label}</span>
                   {manage && item.state === "waiting" ? <button type="button" className="secondary-button min-h-8! px-2.5! text-[12.5px]!" disabled={cancel.isPending} onClick={() => cancel.mutate(item.id)}><X size={14} />Cancel</button> : <span className="max-sm:hidden" />}
                 </li>
@@ -181,7 +199,7 @@ export function LinkedBusinesses({ principal, Card }: { principal: Principal; Ca
           </Section>
         )}
       </div>
-      {giving && <GiveAccess principal={principal} emailReady={codes.data?.meta.emailReady ?? false} codeDays={codes.data?.meta.codeDays ?? 7} onClose={() => setGiving(false)} />}
+      {giving && <GiveAccess principal={principal} emailReady={codes.data?.meta.emailReady ?? false} onClose={() => setGiving(false)} />}
     </Card>
   );
 }

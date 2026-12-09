@@ -132,7 +132,7 @@ export function appAccessEmail(input: { to: string; firstName: string; organisat
  * A business adds someone to it with a link code (Settings → Linked businesses). The code only works for the sign-in with
  * this email, once, for 7 days.
  */
-export function businessLinkEmail(input: { to: string; organisation: string; from: string; roleName: string; code: string; expiresAt: string; timeZone: string; replyTo?: string }): EmailMessage {
+export function businessLinkEmail(input: { to: string; organisation: string; from: string; roleName: string; code: string; expiresAt?: string; timeZone: string; replyTo?: string }): EmailMessage {
   return {
     to: [input.to], organisation: input.organisation, replyTo: input.replyTo,
     subject: `${input.from} added you to ${input.organisation} on VivaWorkbench`,
@@ -141,7 +141,9 @@ export function businessLinkEmail(input: { to: string; organisation: string; fro
       `${input.from} gave you ${input.roleName.toLowerCase()} access to ${input.organisation}. Your code is:`,
       input.code,
       "Already use VivaWorkbench? Open the business menu at the top of the sidebar, choose “Add a business with a code” and enter it. The business is added to your sign-in and you can switch between them at any time. New to VivaWorkbench? Use the link below and choose a password.",
-      `The code works once, only for ${input.to}, until ${new Intl.DateTimeFormat("en-AU", { timeZone: input.timeZone, weekday: "long", day: "numeric", month: "long" }).format(new Date(input.expiresAt))}.`,
+      input.expiresAt
+        ? `The code works once, only for ${input.to}, until ${new Intl.DateTimeFormat("en-AU", { timeZone: input.timeZone, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(input.expiresAt))}.`
+        : `The code works once, only for ${input.to}. It has no end date: it lasts until you use it or ${input.organisation} cancels it.`,
     ],
     button: { label: "Enter the code", url: webUrl("/#/join") },
     footnote: `Keep the code to yourself. Didn't expect this email? Let ${input.organisation} know and they will cancel it.`,

@@ -102,7 +102,7 @@ export function JoinWithCode({ signedInAs, onHome }: { signedInAs?: Principal | 
               <div className="flex items-center gap-3"><Building2 className="size-4 shrink-0 text-ink" /><dt className="sr-only">Business</dt><dd className="m-0 truncate text-[14px] font-semibold text-ink">{preview.organisationName}</dd></div>
               {preview.kind === "member" && preview.roleName && <div className="flex items-center gap-3"><Check className="size-4 shrink-0 text-ink" /><dt className="text-[13px] text-muted">Your access</dt><dd className="m-0 truncate text-[13px] font-semibold text-ink">{preview.roleName}</dd></div>}
               <div className="flex items-center gap-3"><UserRound className="size-4 shrink-0 text-ink" /><dt className="text-[13px] text-muted">{preview.kind === "member" ? "Code is for" : "Email on file"}</dt><dd className="m-0 truncate text-[13px] text-copy">{preview.email}</dd></div>
-              <div className="flex items-center gap-3"><KeyRound className="size-4 shrink-0 text-ink" /><dt className="text-[13px] text-muted">Code works until</dt><dd className="m-0 text-[13px] text-copy">{dayOnly.format(new Date(preview.expiresAt))}</dd></div>
+              <div className="flex items-center gap-3"><KeyRound className="size-4 shrink-0 text-ink" /><dt className="text-[13px] text-muted">Code works until</dt><dd className="m-0 text-[13px] text-copy">{preview.expiresAt ? dayOnly.format(new Date(preview.expiresAt)) : "It is used or cancelled"}</dd></div>
             </dl>
             {mode === "current" && signedInAs ? (
               <div className="grid gap-3">

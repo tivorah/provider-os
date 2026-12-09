@@ -583,7 +583,7 @@ export interface AppAccessStatus {
   canManage: boolean; emailReady: boolean; codeDays: number;
 }
 export interface IssuedAccessCode { code: string; expiresAt: string; emailed: "sent" | "failed" | "not_set_up" | "skipped"; sentTo?: string }
-export interface AccessCodePreview { /** worker: from Workforce, opens the shift app. member: a link code from Settings, with a role. */ kind?: "worker" | "member"; roleName?: string; organisationName: string; firstName: string; lastName: string; email: string; accountExists: boolean; expiresAt: string }
+export interface AccessCodePreview { /** worker: from Workforce, opens the shift app. member: a link code from Settings, with a role. */ kind?: "worker" | "member"; roleName?: string; organisationName: string; firstName: string; lastName: string; email: string; accountExists: boolean; /** Absent: no end date. */ expiresAt?: string }
 const post = <T,>(url: string, body?: unknown) => request<{ data: T }>(url, { method: "POST", ...(body === undefined ? {} : { body: JSON.stringify(body) }) }).then((result) => result.data);
 /** Business side: give a team member the shift app, see whether they use it, and switch it off or on. */
 export const appAccessApi = {
@@ -594,9 +594,11 @@ export const appAccessApi = {
   switchAccess: (employeeId: string, on: boolean) => post<AppAccessStatus>(`/v1/employees/${encodeURIComponent(employeeId)}/app-access/${on ? "on" : "off"}`),
 };
 /** Link codes (Settings → Linked businesses): add this business to the sign-in of someone who already uses VivaWorkbench. */
-export interface LinkCode { id: string; email: string; role: string; roleName: string; note?: string; createdAt: string; expiresAt: string; madeBy?: string; usedBy?: string; usedAt?: string; state: "waiting" | "used" | "cancelled" | "expired" }
-export interface IssuedLinkCode { id: string; code: string; expiresAt: string; email: string; roleName: string; emailed: "sent" | "failed" | "not_set_up" | "skipped"; sentTo?: string }
-export type LinkCodeInput = ({ role: Role } | { customRoleId: string }) & { email: string; note?: string; sendEmail: boolean };
+export interface LinkCode { id: string; email: string; role: string; roleName: string; note?: string; createdAt: string; /** Absent: no end date. */ expiresAt?: string; madeBy?: string; usedBy?: string; usedAt?: string; state: "waiting" | "used" | "cancelled" | "expired" }
+export interface IssuedLinkCode { id: string; code: string; expiresAt?: string; email: string; roleName: string; emailed: "sent" | "failed" | "not_set_up" | "skipped"; sentTo?: string }
+export type LinkCodeInput = ({ role: Role } | { customRoleId: string }) & { email: string; note?: string; sendEmail: boolean; days: LinkCodeDays };
+/** How long a link code lasts: 7, 30 or 90 days, a year, or null for no end date. */
+export type LinkCodeDays = 7 | 30 | 90 | 365 | null;
 export const linkCodesApi = {
   list: () => request<{ data: LinkCode[]; meta: { codeDays: number; emailReady: boolean } }>("/v1/access/link-codes"),
   create: (input: LinkCodeInput) => post<IssuedLinkCode>("/v1/access/link-codes", input),
