@@ -65,7 +65,9 @@ export type PayerType = "plan_managed" | "self_managed" | "ndia_managed";
 export interface FinanceSettings { invoicePrefix: string; nextInvoiceNumber: number; paymentTermsDays: number; gstRegistered: boolean; businessName: string; abn: string; paymentDetails: string; payrollMode: "built_in" | "external"; payrollProvider: string }
 export interface SupportRate { id: string; code: string; name: string; unit: "hour" | "each" | "km"; rate: number; gstFree: boolean; active: boolean }
 export interface BillingRow { participantId: string; participantName: string; status: string; payerType: PayerType; payerName: string; payerEmail: string; defaultRateId?: string; problem?: string }
-export interface UnbilledGroup { participantId: string; participantName: string; payerType: PayerType; payerName: string; rateName?: string; shifts: number; hours: number; amount: number; problem?: string; claims: number; claimAmount: number; claimsHeld?: string }
+export interface UnbilledGroup { participantId: string; participantName: string; payerType: PayerType; payerName: string; rateName?: string; shifts: number; hours: number; amount: number; problem?: string; claims: number; claimAmount: number; claimsHeld?: string;
+  /** The participant's plan, when this invoice would go to a plan that is over its budget or running out. */
+  budget?: { status: "over" | "at_risk"; label: string; remaining: number; runOutOn?: string } }
 export interface InvoiceSummary { id: string; reference: string; participantName: string; payerName: string; payerType: string; periodStart: string; periodEnd: string; subtotal: number; tax: number; total: number; status: string; dueDate?: string; paidAt?: string; createdAt: string; lineCount: number; overdue: boolean }
 export interface InvoiceDetail extends InvoiceSummary { payerEmail: string; lines: { id: string; code: string; description: string; serviceDate: string; quantity: number; unitAmount: number; lineTotal: number }[]; issuer: { name: string; abn: string; paymentDetails: string } }
 export interface TimesheetRow { shiftId: string; employeeId: string; employeeName: string; participantName: string; date: string; startsAt: string; endsAt: string; hours: number; clocked: boolean; status: "pending" | "approved"; inPayRun: boolean; claims: Claim[] }
@@ -143,7 +145,7 @@ export const financeApi = {
 };
 
 // ── Bots ─────────────────────────────────────────────────────────────────────
-export type BotKind = "shift_filler" | "timesheet_chaser" | "invoice_run" | "overdue_followup" | "note_checker" | "news_watch" | "roster_builder" | "lead_triage" | "custom";
+export type BotKind = "shift_filler" | "timesheet_chaser" | "invoice_run" | "overdue_followup" | "note_checker" | "news_watch" | "roster_builder" | "lead_triage" | "budget_watch" | "custom";
 /** A shape and a colour, as "apple:red" (or one of the first six names: sunny, sky, mint, plum, rose, slate). */
 export type BotPersona = string;
 export type BotNotify = "off" | "attention" | "always";
@@ -733,6 +735,26 @@ export interface HomeOptions { managers: Array<{ id: string; name: string; detai
 export interface ParticipantHome { id: string; homeId: string; homeName: string; roomId: string; roomName: string; weeklyRent?: number; movesInOn: string; movesOutOn?: string; when: "current" | "upcoming" | "past" }
 const homePath = (id: string, rest = "") => `/v1/homes/${encodeURIComponent(id)}${rest}`;
 const homeData = (url: string, method: string, body?: unknown) => request<{ data: Home }>(url, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }).then((result) => result.data);
+/* ── Plan budgets ─────────────────────────────────────────────────────────── */
+export type BudgetGroup = "core" | "capacity" | "capital";
+export type BudgetCategory = "01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10" | "11" | "12" | "13" | "14" | "15";
+export type BudgetKey = BudgetGroup | BudgetCategory;
+export type BudgetStatus = "over" | "at_risk" | "underused" | "on_track" | "not_started" | "ended" | "no_budget";
+/** Money against a budget. `spent` is invoiced, `unbilled` delivered but not invoiced, `committed` booked. */
+export interface BudgetFigures { allocated: number; spent: number; unbilled: number; committed: number; used: number; remaining: number; available: number; projected: number; runOutOn?: string; usedPercent: number; status: BudgetStatus }
+export interface BudgetLine extends BudgetFigures { key: BudgetKey; label: string; group: BudgetGroup; note?: string }
+export interface PlanBudget {
+  planId: string; participantId: string; participantName: string; planNumber?: string; management: string; startsOn: string; endsOn: string; totalBudget: number; today: string;
+  linesSet: boolean; unpriced: number; lines: BudgetLine[]; total: BudgetFigures;
+  outside: { spent: number; unbilled: number; committed: number; categories: string[] }; unallocated: number;
+}
+export interface BudgetLineInput { key: BudgetKey; allocated: number; note?: string }
+export const budgetsApi = {
+  list: () => request<{ data: PlanBudget[]; meta: { ready: boolean; manage: boolean } }>("/v1/budgets"),
+  forParticipant: (participantId: string, planId?: string) => request<{ data: PlanBudget | null; meta: { ready: boolean; manage: boolean } }>(`/v1/participants/${encodeURIComponent(participantId)}/budget${planId ? `?planId=${encodeURIComponent(planId)}` : ""}`),
+  saveLines: (participantId: string, planId: string, lines: BudgetLineInput[]) => request<{ data: PlanBudget }>(`/v1/participants/${encodeURIComponent(participantId)}/plans/${encodeURIComponent(planId)}/budget`, { method: "PUT", body: JSON.stringify({ lines }) }).then((result) => result.data),
+};
+
 export const homesApi = {
   access: () => request<{ data: { read: boolean; manage: boolean; ready: boolean } }>("/v1/homes/access").then((result) => result.data),
   list: (status: "active" | "archived" | "all" = "active") => request<{ data: HomeSummary[]; meta: { today: string } }>(`/v1/homes?status=${status}`).then((result) => ({ items: result.data, today: result.meta.today })),
