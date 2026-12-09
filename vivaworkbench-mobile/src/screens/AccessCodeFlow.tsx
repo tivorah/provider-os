@@ -18,6 +18,7 @@ export function codeProblem(error: unknown): Problem {
       case "CODE_UNAVAILABLE": return { tone: "warning", title: "That code didn't work", message: "Check each character, or ask the business for a new code. Codes work once, for 7 days." };
       case "BUSINESS_LIMIT": return { tone: "warning", title: "That's the most businesses for one sign-in", message: error.message };
       case "EMAIL_IN_USE": return { tone: "warning", title: "That email is taken in this business", message: error.message };
+      case "SIGN_IN_IN_USE": return { tone: "warning", title: "Already linked to another record", message: error.message };
       case "EMAIL_EXISTS": return { tone: "warning", title: "You already have a sign-in", message: error.message };
       case "INVALID_CREDENTIALS": return { tone: "danger", title: "Check your details", message: "That email and password don't match. Use the sign-in you already have with VivaWorkbench." };
       case "AUTH_REGISTRATION_FAILED": return { tone: "danger", title: "Couldn't set up your sign-in", message: error.message };

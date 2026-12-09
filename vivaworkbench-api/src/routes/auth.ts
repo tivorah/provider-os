@@ -429,7 +429,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     }
     try {
       const joined = await store.redeem(parsed.data.code, { id: user.id, email: user.email });
-      await auditJoined(request, joined, user.id, { newSignIn: false, joined: joined.joined, emailUpdated: joined.relinked, app: parsed.data.mobile });
+      await auditJoined(request, joined, user.id, { newSignIn: false, joined: joined.joined, signInEmailDiffers: joined.relinked, app: parsed.data.mobile });
       return await opened(reply, user.id, joined.organisationId, parsed.data.mobile, authResponse, token);
     } catch (error) {
       // Nothing changed, so the session that was just opened is closed again.
@@ -447,7 +447,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const principal = request.principal!;
     try {
       const joined = await store.redeem(parsed.data.code, { id: principal.id, email: principal.email });
-      await auditJoined(request, joined, principal.id, { newSignIn: false, joined: joined.joined, emailUpdated: joined.relinked });
+      await auditJoined(request, joined, principal.id, { newSignIn: false, joined: joined.joined, signInEmailDiffers: joined.relinked });
       const context = await app.repository.getPrincipal(principal.id, joined.organisationId);
       reply.header("set-cookie", workspaceCookie(joined.organisationId));
       return { data: { ...buildPrincipal(context!.user, context!.organisation, context!.membership), alreadyMember: !joined.joined && !joined.reactivated } };

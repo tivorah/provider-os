@@ -191,7 +191,7 @@ export function createBotStore(databaseUrl: string) {
     /** Workers who can sign in (their email belongs to an active member), so an offer can actually reach them. */
     async workersWhoCanSignIn(organisationId: string): Promise<Map<string, string>> {
       const rows = await sql`select e.id, e.email from employees e where e.organisation_id = ${organisationId}
-        and exists (select 1 from memberships m join users u on u.id = m.user_id where m.organisation_id = e.organisation_id and m.status = 'active' and u.is_active and lower(u.email) = lower(e.email))`;
+        and exists (select 1 from memberships m join users u on u.id = m.user_id where m.organisation_id = e.organisation_id and m.status = 'active' and u.is_active and lower(u.email) = employee_sign_in_email(e.user_id, e.email))`;
       return new Map(rows.map((row) => [row.id as string, row.email as string]));
     },
     /** Every offer ever made for these shifts, newest first: who is being waited on and who has already said no. */
@@ -206,7 +206,7 @@ export function createBotStore(databaseUrl: string) {
     async offerContact(organisationId: string, offerId: string) {
       const [row] = await sql`select e.email, e.first_name, s.starts_at, s.ends_at, o.expires_at, o.status from shift_offers o join employees e on e.id = o.employee_id join shifts s on s.id = o.shift_id
         where o.organisation_id = ${organisationId} and o.id = ${offerId}
-          and exists (select 1 from memberships m join users u on u.id = m.user_id where m.organisation_id = o.organisation_id and m.status = 'active' and u.is_active and lower(u.email) = lower(e.email))`;
+          and exists (select 1 from memberships m join users u on u.id = m.user_id where m.organisation_id = o.organisation_id and m.status = 'active' and u.is_active and lower(u.email) = employee_sign_in_email(e.user_id, e.email))`;
       return row ? { email: row.email as string, firstName: row.first_name as string, startsAt: stamp(row.starts_at)!, endsAt: stamp(row.ends_at)!, expiresAt: stamp(row.expires_at)!, status: row.status as string } : undefined;
     },
     /**
